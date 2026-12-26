@@ -2,7 +2,7 @@
 buildscript {
     dependencies {
         constraints {
-            classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+            classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0")
             classpath("com.google.guava:guava:33.8.0-jre")
             classpath("org.apache.commons:commons-lang3:3.18.0")
             classpath("org.bitbucket.b_c:jose4j:0.9.6")
