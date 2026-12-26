@@ -2,10 +2,10 @@ import { CallsPage } from "../features/calls/CallsPage.tsx";
 import { useBadge } from "../pwa/useBadge.ts";
 import { SessionSettings } from "../features/auth/SessionSettings.tsx";
 import { PushSettings } from '../features/push/PushSettings.tsx';
-import { PageBrand } from "../shared/ui/PageBrand.tsx";
+import { Brand, PageBrand } from "../shared/ui/PageBrand.tsx";
 import { VIEW_CACHE_KEY } from "../shared/api/viewCache.ts";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Phone, EnvelopeSimple, HardDrives, GearSix } from "@phosphor-icons/react";
+import { ShieldCheck, Phone, EnvelopeSimple, HardDrives, GearSix } from "@phosphor-icons/react";
 import { ApiClient, errorText } from "../shared/api/client.ts";
 import { SessionController } from "../features/auth/session.ts";
 import { PwaSettings } from "../pwa/PwaControls.tsx";
@@ -68,7 +68,7 @@ export function App() {
     return (
       <main className="auth-screen">
         <div className="auth-card">
-          <div className="wordmark">SIMLink</div>
+          <div className="wordmark"><Brand /></div>
           {state.status === "unavailable" && <><h1>暂时无法连接服务器</h1><p role="status">登录凭证已保留。连接恢复后即可继续。</p></>}
           {state.status === "restoring" && <div className="startup-placeholder" aria-label="正在打开 SIMLink" role="status" /> }
           {state.status === "unavailable" && (
@@ -98,22 +98,24 @@ export function App() {
     ["devices", "设备", HardDrives],
     ["settings", "设置", GearSix],
   ] as const;
+  const currentPage = page === "send" ? "inbox" : page;
   const nav = links.map(([id, label, Icon]) => (
     <a
       key={id}
-      className={page === id ? "active" : ""}
+      className={currentPage === id ? "active" : ""}
+      aria-label={label}
       href={`#/${id}`}
-      aria-current={page === id ? "page" : undefined}
+      aria-current={currentPage === id ? "page" : undefined}
     >
-      <Icon size={24} />
+      <Icon size={24} weight={currentPage === id ? "fill" : "regular"} aria-hidden />
       <span>{label}</span>
     </a>
   ));
   return (
-    <div className={`app-shell ${page==="inbox"&&selected?"conversation-open":""}`} key={state.session.id}>
+    <div className={`app-shell live-shell ${page==="inbox"&&selected?"conversation-open":""}`} key={state.session.id}>
       <aside className="sidebar">
-        <a href="#/inbox" className="wordmark">
-          SIMLink
+        <a href="#/inbox" aria-label="SIMLink" className="wordmark">
+          <Brand />
         </a>
         <nav aria-label="主导航">{nav}</nav>
         <div className="sidebar-bottom">
@@ -125,41 +127,43 @@ export function App() {
       {page === "calls" && <CallsPage api={auth.api} path={path} />}
       {page === "devices" && <DevicesPage api={auth.api} />}
       {page === "settings" && (
-        <main className="main live-page">
+        <main className="main live-page settings-page">
           <PageBrand /><div className="title-row"><h1>设置</h1></div>
-          <PushSettings api={auth.api} />
-          <PwaSettings />
-          <SessionSettings api={auth.api} />
-          <section className="live-card">
-            <h2>登录与数据</h2>
-            <p>此设备默认保持登录，可主动退出。</p>
-            <p className="field-help">
-              近期短信、设备和发件记录会缓存在此浏览器，退出登录后清除。远程发送需在手机主动启用。
-            </p>
-            <button
-              className="secondary"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                setError("");
-                try {
-                  await auth.logout();
-                  go("/inbox");
-                } catch (err) {
-                  setError(errorText(err));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              退出登录
-            </button>
-            {error && (
-              <p role="alert" className="error">
-                {error}
+          <div className="settings-grid">
+            <PushSettings api={auth.api} />
+            <PwaSettings />
+            <SessionSettings api={auth.api} />
+            <section className="live-card">
+              <h2><ShieldCheck size={22} aria-hidden />登录与数据</h2>
+              <p>此设备默认保持登录，可主动退出。</p>
+              <p className="field-help">
+                近期短信、设备和发件记录会缓存在此浏览器，退出登录后清除。远程发送需在手机主动启用。
               </p>
-            )}
-          </section>
+              <button
+                className="secondary logout-button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setError("");
+                  try {
+                    await auth.logout();
+                    go("/inbox");
+                  } catch (err) {
+                    setError(errorText(err));
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                退出登录
+              </button>
+              {error && (
+                <p role="alert" className="error">
+                  {error}
+                </p>
+              )}
+            </section>
+          </div>
         </main>
       )}
       <nav className="bottom-nav" aria-label="移动导航" onContextMenu={event => event.preventDefault()}>

@@ -81,9 +81,9 @@ test('v5 migration preserves data; claimed commands and results survive store re
  const {mkdtempSync,rmSync}=await import('node:fs');const {tmpdir}=await import('node:os');const {join}=await import('node:path');
  const {openStore}=await import('../src/platform/store.mjs');const {createCommandService}=await import('../src/modules/commands/service.mjs');
  const dir=mkdtempSync(join(tmpdir(),'simlink-commands-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));const path=join(dir,'db.sqlite');
- let db=openStore(path);db.exec('DROP TABLE session_details; DROP TABLE login_failures; DROP TABLE push_jobs; DROP TABLE push_subscriptions; DROP TABLE push_identity; DROP TABLE commands; ALTER TABLE devices DROP COLUMN send_capability; ALTER TABLE devices DROP COLUMN send_capability_at; DROP TABLE calls; DROP TABLE call_status; PRAGMA user_version=5;');
+ let db=openStore(path);db.exec('DROP TABLE session_details; DROP TABLE login_failures; DROP TABLE push_jobs; DROP TABLE push_subscriptions; DROP TABLE push_identity; DROP TABLE commands; ALTER TABLE devices DROP COLUMN send_capability; ALTER TABLE devices DROP COLUMN send_capability_at; DROP TABLE sim_history; DROP TABLE calls; DROP TABLE call_status; PRAGMA user_version=5;');
  db.prepare("INSERT INTO messages(device_id,event_id,sender,body,received_at,synced_at,is_read,read_version) VALUES('old-device','event','Fictional','Historical',1,1,1,7)").run();db.close();
- db=openStore(path);assert.equal(db.pragma('user_version',{simple:true}),12);assert.equal(db.prepare('SELECT is_read,read_version FROM messages').get().read_version,7);
+ db=openStore(path);assert.equal(db.pragma('user_version',{simple:true}),13);assert.equal(db.prepare('SELECT is_read,read_version FROM messages').get().read_version,7);
  const sim=randomUUID(),key=randomUUID(),device=randomUUID();
  db.prepare("INSERT INTO devices(id,name,token_hash,created_at,send_capability,send_capability_at) VALUES(?,'Test','hash',1,1,1000)").run(device);
  db.prepare("INSERT INTO sims(id,device_id,local_key,subscription_id,slot_index,carrier,state,reported_at) VALUES(?,?,?,1,0,'Test','active',1)").run(sim,device,key);
@@ -109,4 +109,30 @@ test('one-hour queue boundary, background expiry, and late claimed results',asyn
  assert.equal((await f.claim(randomUUID())).json().command,null);
  assert.equal((await f.app.inject({url:`/api/v1/commands/request/${first.requestId}`,headers:f.headers})).json().state,'unknown');
  assert.equal((await f.report(c.id,claimId,[-1])).json().state,'sent');
+});
+
+test('a pending SMS cannot cross a gap even when the same mapping returns before claim', async t => {
+  const f = await fixture(t);
+  await f.cap(true);
+  const command = (await f.post('/api/v1/commands', f.input())).json();
+  const report = sims => f.post('/api/v1/device/sims', { status: 'available', sims }, f.dh);
+  await report([]);
+  await report([{ key: f.sim.simKey, subscriptionId: 1, slotIndex: 0, carrier: 'Test' }]);
+  assert.equal((await f.claim(randomUUID())).json().command, null);
+  assert.equal(f.app.store.prepare('SELECT reason FROM commands WHERE id=?').get(command.id).reason, 'sim_changed');
+  f.advance(10);
+  const fresh = (await f.post('/api/v1/commands', f.input())).json();
+  assert.equal((await f.claim(randomUUID())).json().command.id, fresh.id);
+});
+
+test('inventory arriving after expiry retains the original expiry reason', async t => {
+  const f = await fixture(t);
+  await f.cap(true);
+  const input = f.input();
+  await f.post('/api/v1/commands', input);
+  f.advance(3600000);
+  await f.post('/api/v1/device/sims', { status: 'available', sims: [] }, f.dh);
+  const command = (await f.app.inject({ url: `/api/v1/commands/request/${input.requestId}`, headers: f.headers })).json();
+  assert.equal(command.state, 'cancelled');
+  assert.equal(command.reason, 'expired');
 });

@@ -21,11 +21,15 @@ export function DeviceCard({device:d,sims,api,busy,saved,recover,revoke,calls,ca
       {warning && <p className="device-notice">{warning}</p>}
       {current.length===0 && !warning && <p className="device-notice">未检测到在用 SIM</p>}
       {current.sort((a,b)=>a.slotIndex-b.slotIndex).map(sim=><SimEditor key={sim.id} sim={sim} api={api} saved={saved}/>)}
-      {historical.length>0 && <details className="historical-sims"><summary>历史 SIM · {historical.length} 张</summary>{historical.map(sim=><SimEditor key={sim.id} sim={sim} api={api} saved={saved}/>)}</details>}
+      {historical.length>0 && <details className="historical-sims"><summary>历史 SIM · {historical.length} 条记录</summary>
+        <p className="field-help">确认是同一张卡后，可将旧短信和来电加入当前卡的筛选结果。原记录和发件卡保持不变，随时可以取消关联。</p>
+        {historical.sort((a,b)=>b.reportedAt-a.reportedAt).map(sim=><SimEditor key={sim.id} sim={sim} api={api} saved={saved} targets={current.filter(s=>s.state==='active')}/>)}
+      </details>}
     </div>
     <DeviceSyncStatus loading={callLoading} calls={calls} error={callError}/>
     <details className="device-management"><summary>设备详情与管理</summary>
-      <dl><div><dt>设备编号</dt><dd>{d.id}</dd></div><div><dt>SIM 清单更新</dt><dd>{d.inventoryAt==null?'暂无记录':new Date(d.inventoryAt).toLocaleString()}</dd></div></dl>
+      <dl><div><dt>远程发送</dt><dd>{d.sendCapability === 1 ? "已启用（上次上报）" : d.sendCapability === 0 ? "不可用" : "尚未上报"}</dd></div>
+        <div><dt>设备编号</dt><dd>{d.id}</dd></div><div><dt>SIM 清单更新</dt><dd>{d.inventoryAt==null?'暂无记录':new Date(d.inventoryAt).toLocaleString()}</dd></div></dl>
       <p className="field-help">近期在线表示 35 分钟内有通信；长时间未通信可能是省电休眠，不代表短信接收失效，也不保证此刻可达。</p>
       <div className="device-management-actions"><button disabled={busy} onClick={recover}>恢复绑定</button>{!d.revokedAt&&<button className="device-unpair" disabled={busy} onClick={()=>void revoke()}>解除配对</button>}</div>
     </details>

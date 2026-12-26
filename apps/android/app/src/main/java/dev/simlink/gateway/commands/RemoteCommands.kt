@@ -64,9 +64,9 @@ class RemoteCommands(private val context: Context, private val api: GatewayApi, 
             val remaining=command.getLong("expiresAt")-response.getLong("serverTime")
             fun validate(): String? {
                 val sim=SimInventory(context).refresh().sims.find { it.key==command.getString("simKey") }
-                return executionRejection(settings.allowed(),current(),sim?.observation?.let {
+                return executionRejection(settings.allowed(),current(),sim?.permitsCommand(command.getLong("createdAt")) == true && sim.observation.let {
                     it.subscriptionId==command.getInt("subscriptionId") && it.slotIndex==command.getInt("slotIndex")
-                } == true,remaining-(SystemClock.elapsedRealtime()-started))
+                },remaining-(SystemClock.elapsedRealtime()-started))
             }
             fun reject(reason: String) { db.execSQL("UPDATE remote_commands SET rejection=? WHERE command_id=?",arrayOf(reason,id)) }
             val executor=CommandExecutor(

@@ -21,6 +21,8 @@ class GatewayStyle(private val context: Context) {
     val border = context.getColor(R.color.design_borderSubtle)
     val selected = context.getColor(R.color.design_surfaceSelected)
     val subtle = context.getColor(R.color.design_surfaceSubtle)
+    val warningText = context.getColor(R.color.design_warningText)
+    val success = context.getColor(R.color.design_successText)
     val warning = context.getColor(R.color.design_warningSurface)
     fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
     fun shape(color: Int, radius: Int = 12, stroke: Int? = null) = GradientDrawable().apply {
@@ -29,13 +31,38 @@ class GatewayStyle(private val context: Context) {
     fun label(value: String, size: Float = 16f, color: Int = ink, bold: Boolean = false) = TextView(context).apply {
         text = value; textSize = size; setTextColor(color)
         setPadding(0, dp(4), 0, dp(4)); setLineSpacing(dp(4).toFloat(), 1f)
-        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        if (bold) typeface = Typeface.create(Typeface.SANS_SERIF, 600, false)
+    }
+    fun heading(title: String) = label(title, 30f, bold = true).apply {
+        isAccessibilityHeading = true
+        setTypeface(typeface, Typeface.BOLD)
+    }
+    fun brand() = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(icon(R.drawable.ic_sim_card, Color.WHITE).apply {
+            background = shape(blue, 8)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(10) })
+        addView(label("SIMLink Gateway", 16f, ink, true))
+    }
+    fun statusHeading(resource: Int, title: String, attention: Boolean = false) = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(icon(resource, if (attention) warningText else blue),
+            LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(10) })
+        addView(label(title, 20f, if (attention) warningText else ink, true).apply {
+            isAccessibilityHeading = true
+        }, LinearLayout.LayoutParams(0, -2, 1f))
     }
     fun action(value: String, primary: Boolean = false, destructive: Boolean = false, block: () -> Unit) = Button(context).apply {
         text = value; textSize = 16f; isAllCaps = false; minHeight = dp(48)
         setPadding(dp(16),dp(12),dp(16),dp(12)); stateListAnimator = null
         setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(muted, if (primary) Color.WHITE else if (destructive) danger else blue)))
-        background = RippleDrawable(ColorStateList.valueOf(0x220866E6), shape(if (primary) blue else Color.WHITE,12,if (primary) null else context.getColor(R.color.design_borderControl)),null)
+        background = StateListDrawable().apply {
+            addState(intArrayOf(-android.R.attr.state_enabled), shape(context.getColor(R.color.design_disabledSurface)))
+            val fill = if (primary) blue else Color.WHITE
+            val stroke = if (primary) null else context.getColor(R.color.design_borderControl)
+            addState(intArrayOf(), RippleDrawable(ColorStateList.valueOf(0x220866E6), shape(fill, 12, stroke), null))
+        }
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12); bottomMargin = dp(4) }
         setOnClickListener { block() }
     }
@@ -49,10 +76,13 @@ class GatewayStyle(private val context: Context) {
         setImageResource(resource); imageTintList = ColorStateList.valueOf(color)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
-    fun section(title: String) = label(title,20f,bold=true).apply { setPadding(0,dp(28),0,dp(8)) }
+    fun section(title: String) = label(title,20f,bold=true).apply { isAccessibilityHeading = true; setPadding(0,dp(24),0,dp(6)) }
     fun row(resource: Int, title: String, detail: String, block: (() -> Unit)? = null) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(72); setPadding(0,dp(12),0,dp(12))
-        addView(icon(resource),LinearLayout.LayoutParams(dp(24),dp(24)).apply { rightMargin = dp(16) })
+        addView(icon(resource, if (block == null) muted else blue).apply {
+            background = shape(if (block == null) subtle else selected, 12)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(12) })
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(label(title,16f,bold=true).apply { setPadding(0,0,0,0) }); if (detail.isNotEmpty()) addView(label(detail,14f,muted).apply { setPadding(0,dp(4),0,0) })
@@ -72,12 +102,36 @@ class GatewayStyle(private val context: Context) {
         setTextColor(ink); setHintTextColor(muted)
         layoutParams = LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(16) }
     }
+    fun filter(options: List<String>, current: String, select: (String) -> Unit) = RadioGroup(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        background = shape(subtle, 14)
+        setPadding(dp(4), dp(4), dp(4), dp(4))
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12); bottomMargin = dp(8) }
+        options.forEach { option ->
+            val item = RadioButton(context).apply {
+                id = View.generateViewId()
+                text = option
+                textSize = 14f
+                buttonDrawable = null
+                gravity = Gravity.CENTER
+                minHeight = dp(48)
+                isChecked = current == option
+                setTextColor(if (isChecked) blue else muted)
+                background = if (isChecked) shape(Color.WHITE, 10) else shape(Color.TRANSPARENT, 10)
+                setOnClickListener { if (option != current) select(option) }
+            }
+            addView(item, RadioGroup.LayoutParams(0, -2, 1f))
+        }
+    }
     fun navigation(name: String, resource: Int, active: Boolean, block: () -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; minimumHeight = dp(64)
         setPadding(dp(4),dp(8),dp(4),dp(8)); isFocusable = true; isSelected = active
         contentDescription = name; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-        addView(icon(resource,if(active) blue else muted),LinearLayout.LayoutParams(dp(24),dp(24)))
-        addView(label(name,13f,if(active) blue else muted).apply { gravity = Gravity.CENTER; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
+        addView(icon(resource, if (active) blue else muted).apply {
+            if (active) background = shape(selected, 16)
+            setPadding(dp(16), dp(4), dp(16), dp(4))
+        }, LinearLayout.LayoutParams(dp(56), dp(32)))
+        addView(label(name,13f,if(active) blue else muted,active).apply { gravity = Gravity.CENTER; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
         background = RippleDrawable(ColorStateList.valueOf(selected),null,shape(Color.WHITE,0)); setOnClickListener { block() }
     }
 }

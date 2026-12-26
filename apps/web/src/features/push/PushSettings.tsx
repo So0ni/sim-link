@@ -1,3 +1,4 @@
+import { Bell } from "@phosphor-icons/react";
 import { pwa } from '../../pwa/controller.ts';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { ApiClient, errorText } from '../../shared/api/client.ts';
@@ -19,7 +20,7 @@ export function PushSettings({api}:{api:ApiClient}) {
     const reg = supported ? await navigator.serviceWorker.getRegistration('/') : undefined;
     const sub = await reg?.pushManager.getSubscription();
     const found = sub ? await api.request<{id:string|null}>('/push/lookup',{method:'POST',body:{endpoint:sub.endpoint}}) : {id:null};
-    setConfig(status);setBinding(found.id);setRegistration(reg??null);
+    setError('');setConfig(status);setBinding(found.id);setRegistration(reg??null);
     if(supported)setPermission(Notification.permission);
   },[api,supported]);
   useEffect(()=>{
@@ -47,13 +48,13 @@ export function PushSettings({api}:{api:ApiClient}) {
   const delivery=config?.subscriptions.find(s=>s.id===binding)?.lastDelivery;
   const labels:Record<string,string>={pending:'等待投递，失败时自动重试',accepted:'推送服务已接收',failed:'投递失败，可发送测试通知重试',expired:'已过期，未继续投递'};
   return <section className="live-card push-settings">
-    <div className="live-section-heading"><h2>此设备通知</h2><RefreshButton label="刷新通知状态" onRefresh={refresh}/></div>
-    <p>{binding&&permission==='granted'?'已开启新短信提醒':!config?'新短信通知':'新短信提醒未开启'}</p>
+    <div className="live-section-heading"><h2><Bell size={22} aria-hidden />此设备通知</h2><RefreshButton label="刷新通知状态" onRefresh={refresh}/></div>
+    <p>{binding&&permission==='granted'?'已开启新短信提醒':!config?'正在读取通知状态…':'新短信提醒未开启'}</p>
     <p className="field-help">通知标题显示发件人，正文预览默认关闭。关闭通知仍可正常查看短信。</p>
     {!supported&&<p>当前浏览器不支持推送。iPhone 请在 Safari 将本站添加到主屏幕，再从主屏幕打开。</p>}
     {permission==='denied'&&<p>通知权限已被关闭，请在系统或浏览器设置中允许通知，再回到此页面。</p>}
-    {pwaState.update&&<p>请先在下方完成应用更新，再开启通知。</p>}
-    {supported&&!registration&&config&&<p>应用尚未准备好，请完成应用更新或刷新页面后重试。</p>}
+    {pwaState.update&&<p>请先在「安装与更新」中完成更新，再开启通知。</p>}
+    {supported&&permission!=='denied'&&!registration&&config&&!pwaState.update&&<p>应用尚未准备好，请完成应用更新或刷新页面后重试。</p>}
     <div className="push-actions" aria-busy={busy}>
       {supported&&permission!=='denied'&&(!binding||permission!=='granted')&&<button className="primary" disabled={busy||!registration||!config||pwaState.update} onClick={enable}>开启通知</button>}
       {binding&&<>
@@ -85,7 +86,7 @@ export function PushSettings({api}:{api:ApiClient}) {
         <p className="field-help">推送受理：{item.acceptedAt?new Date(item.acceptedAt).toLocaleTimeString():'尚无确认'}；设备收到：{item.workerReceivedAt?new Date(item.workerReceivedAt).toLocaleTimeString():'尚无回报'}；显示调用完成：{item.notificationShownAt?new Date(item.notificationShownAt).toLocaleTimeString():'尚无回报'}</p>
       </li>)}</ol>
     </details>:null}
-    <p className="field-help">支持的主屏幕 PWA 会显示全部未读短信数角标；可在系统通知设置里关闭角标。</p>
+    <details><summary>主屏幕角标</summary><p className="field-help">支持角标的设备会显示全部未读短信数，可在系统通知设置中关闭。</p></details>
     {notice&&<p role="status">{notice}</p>}
     {error&&<p role="alert" className="live-error">{error}</p>}
   </section>;

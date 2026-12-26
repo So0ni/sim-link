@@ -20,12 +20,12 @@ export function ConversationComposer({api,draft,sim,device,sender,onSent}:{api:A
       else draft.error='提交结果尚未确认，请核对原请求，避免重复发送。';
     }finally{draft.busy=false;render();}
   }
-  if(reason==='未开启发送')return <div className="conversation-composer composer-unavailable"><p className="composer-help">未开启发送</p></div>;
+  if(reason && !draft.attempt && !draft.error)return <div className="conversation-composer composer-unavailable"><p className="composer-help">{reason}</p></div>;
   return <form className="conversation-composer" onSubmit={e=>{e.preventDefault();void submit();}} aria-label="回复此会话">
     {draft.error&&<p role="alert" className="live-error">{draft.error}</p>}
-    <div className="composer-row"><textarea ref={input} aria-label="短信正文" aria-describedby="reply-help" rows={1} maxLength={1600} placeholder={reason||'短信'} value={draft.body} disabled={!!reason||draft.busy||!!draft.attempt} onChange={e=>{draft.body=e.target.value;render();}}/>
+    <div className="composer-row"><textarea ref={input} aria-label="短信正文" aria-describedby="reply-help" rows={1} maxLength={1600} placeholder={reason||'输入回复内容'} value={draft.body} disabled={!!reason||draft.busy||!!draft.attempt} onChange={e=>{draft.body=e.target.value;render();}}/>
       <button className="reply-send" type="submit" aria-label={draft.attempt?'核对原发送请求':'发送短信'} disabled={draft.busy||(!draft.attempt&&(!!reason||!draft.body.trim()))}><ArrowUp size={24} weight="bold"/></button>
     </div>
-    <p id="reply-help" className="composer-help" role="status">{draft.busy?'正在提交…':draft.attempt?'发送结果待确认，点击箭头核对原请求':reason||`短信 · 使用原 SIM${draft.body?` · ${draft.body.length}/1600`:''}`}</p>
+    <p id="reply-help" className="composer-help" role="status">{draft.busy?'正在提交…':draft.attempt?'发送结果待确认，点击箭头核对原请求':reason||`使用原 SIM 回复${draft.body?` · ${draft.body.length}/1600`:''}`}</p>
   </form>;
 }

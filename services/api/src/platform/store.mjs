@@ -11,7 +11,7 @@ export function openStore(path) {
   db.pragma("foreign_keys = ON");
   db.pragma("busy_timeout = 5000");
   const version = db.pragma("user_version", { simple: true });
-  if (version > 12) {
+  if (version > 13) {
     db.close();
     throw new Error("Database is newer than this server");
   }
@@ -131,6 +131,14 @@ export function openStore(path) {
       CREATE TABLE call_status (device_id TEXT PRIMARY KEY, enabled INTEGER NOT NULL, permission INTEGER NOT NULL,
       checked_at INTEGER, pending INTEGER NOT NULL, reported_at INTEGER NOT NULL);
       PRAGMA user_version=12;`);
+  })();
+  if (version < 13) db.transaction(() => {
+    db.exec(`CREATE TABLE sim_history (
+        source_id TEXT PRIMARY KEY REFERENCES sims(id),
+        target_id TEXT NOT NULL REFERENCES sims(id),
+        CHECK(source_id <> target_id)
+      );
+      PRAGMA user_version=13;`);
   })();
   return db;
 }

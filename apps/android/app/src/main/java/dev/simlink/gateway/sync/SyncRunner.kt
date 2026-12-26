@@ -82,8 +82,14 @@ class SyncRunner(private val context: Context) {
                     if (!heartbeatAlreadySent) api.heartbeat(token)
                     SyncDiagnostics.record(SyncDiagnostics.Phase.HEARTBEAT_OK)
                 } catch (error: Exception) { SyncDiagnostics.failure(error); throw error }
-                api.inventory(dev.simlink.gateway.telephony.SimInventory(context).refresh().json(), token)
+                val inventory = dev.simlink.gateway.telephony.SimInventory(context)
+                val snapshot = inventory.refresh()
+                val serverTime = api.inventory(snapshot.json(), token)
                 inventorySupported = true
+                if (snapshot.sims.any { it.recoveryId != null }) {
+                    // Pre-upgrade servers already expose their clock via the heartbeat endpoint.
+                    inventory.confirmRecovery(snapshot, if (serverTime > 0) serverTime else api.heartbeat(token))
+                }
                 dev.simlink.gateway.commands.RemoteCommands(context,api,cancellation).run(connection,token)
             } catch (error: ApiFailure) { throw UploadFailure(error.status, error.hasRetryAfter) }
         }, maxEvents = if (dev.simlink.gateway.calls.CallStore(context).pending(connection.generation) > 0) 8 else 40).run()

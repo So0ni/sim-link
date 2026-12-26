@@ -22,6 +22,7 @@ import dev.simlink.gateway.sync.SyncScheduler
 class ConnectionActivity : ComponentActivity() {
     private lateinit var style: GatewayStyle
     private lateinit var content: LinearLayout
+    private lateinit var scroll: ScrollView
     private lateinit var status: TextView
     private lateinit var progress: ProgressBar
     private val actions = mutableListOf<View>()
@@ -64,10 +65,11 @@ class ConnectionActivity : ComponentActivity() {
                 contentDescription = "返回"; setBackgroundColor(Color.TRANSPARENT)
                 setOnClickListener { onBackPressedDispatcher.onBackPressed() }
             },LinearLayout.LayoutParams(style.dp(48),style.dp(48)))
-            addView(style.label("SIMLink Gateway",16f,style.muted))
+            addView(style.brand())
         })
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(style.dp(20),0,style.dp(20),style.dp(24)) }
-        root.addView(ScrollView(this).apply { isFillViewport = true; addView(content) }, LinearLayout.LayoutParams(-1,0,1f))
+        scroll = ScrollView(this).apply { isFillViewport = true; addView(content) }
+        root.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
         setContentView(root); root.requestApplyInsets()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -80,7 +82,9 @@ class ConnectionActivity : ComponentActivity() {
     }
     private fun startPage(title: String, subtitle: String) {
         actions.clear(); content.removeAllViews()
-        content.addView(style.label(title,30f,bold=true))
+        scroll.accessibilityPaneTitle = title
+        scroll.scrollTo(0, 0)
+        content.addView(style.heading(title))
         content.addView(style.label(subtitle,14f,style.muted))
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { isIndeterminate = true; visibility = View.GONE }
         content.addView(progress, LinearLayout.LayoutParams(-1,style.dp(4)))
@@ -102,7 +106,12 @@ class ConnectionActivity : ComponentActivity() {
             parent.addView(this); actions.add(this)
         }
     }
-    private fun showError(message: String) { status.text = message; status.setTextColor(style.danger); status.visibility = View.VISIBLE }
+    private fun showError(message: String) {
+        status.text = message
+        status.setTextColor(style.danger)
+        status.visibility = View.VISIBLE
+        scroll.smoothScrollTo(0, 0)
+    }
     private fun load() {
         route = "loading"
         work("正在读取连接状态…", { ConnectionStore(applicationContext).current().let { it to (it?.let { c -> SyncQueue(applicationContext).summary(c.generation) } ?: "") } }) { (current, summary) ->
@@ -112,7 +121,12 @@ class ConnectionActivity : ComponentActivity() {
     }
     private fun chooser() {
         route = "chooser"
-        startPage(if (connection == null) "连接服务器" else "更换服务器", "用 SIMLink Web 的配对二维码连接这部手机。")
+        startPage(if (connection == null) "连接服务器" else "更换服务器", "配对后只同步新收到的短信。请勿分享二维码或配对码。")
+        content.addView(style.panel(style.selected).apply {
+            addView(style.statusHeading(dev.simlink.gateway.R.drawable.ic_dns, "准备配对"))
+            addView(style.label("1. 在网页打开「设备」→「添加设备」，生成二维码。", 14f, style.muted))
+            addView(style.label("2. 用这部手机扫码，核对服务器地址后再连接。", 14f, style.muted))
+        })
         action("扫描配对二维码",true) {
             scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("扫描 SIMLink Web 设备页的配对二维码").setBeepEnabled(false).setBarcodeImageEnabled(false))
         }
@@ -131,10 +145,10 @@ class ConnectionActivity : ComponentActivity() {
         content.addView(http); actions.add(http)
         action("验证并继续",true) {
             val origin = try { serverOrigin(server.text.toString(), BuildConfig.DEBUG && http.isChecked) }
-            catch (_: Exception) { server.error = "请输入有效的服务器根地址；HTTP 仅用于明确允许的内网调试"; return@action }
+            catch (_: Exception) { server.requestFocus(); server.error = "请输入有效的服务器根地址；HTTP 仅用于明确允许的内网调试"; return@action }
             val secret = token.text.toString().trim(); val deviceName = name.text.toString().trim()
-            if (!Regex("[A-Za-z0-9_-]{43}").matches(secret)) { token.error = "请输入完整的一次性配对码"; return@action }
-            if (deviceName.isBlank() || deviceName.length > 80) { name.error = "设备名称应为 1–80 个字符"; return@action }
+            if (!Regex("[A-Za-z0-9_-]{43}").matches(secret)) { token.requestFocus(); token.error = "请输入完整的一次性配对码"; return@action }
+            if (deviceName.isBlank() || deviceName.length > 80) { name.requestFocus(); name.error = "设备名称应为 1–80 个字符"; return@action }
             checkAndReview(origin,secret,null,BuildConfig.DEBUG && http.isChecked,deviceName)
         }
         action("返回扫码") { chooser() }
@@ -152,7 +166,7 @@ class ConnectionActivity : ComponentActivity() {
             val name = field(content,"设备名称",deviceName)
             action("连接并返回运行页",true) {
                 val displayName = name.text.toString().trim()
-                if (displayName.isBlank() || displayName.length > 80) { name.error = "设备名称应为 1–80 个字符"; return@action }
+                if (displayName.isBlank() || displayName.length > 80) { name.requestFocus(); name.error = "设备名称应为 1–80 个字符"; return@action }
                 if (expiry != null && expiry <= System.currentTimeMillis()) { showError("配对码已过期，请返回并重新扫描。"); return@action }
                 completePairing(origin,token,displayName,insecure)
             }
@@ -180,7 +194,7 @@ class ConnectionActivity : ComponentActivity() {
         content.addView(http); actions.add(http)
         action("验证并保存",true) {
             val origin = try { serverOrigin(server.text.toString(), BuildConfig.DEBUG && http.isChecked) }
-            catch (_: Exception) { server.error = "请输入有效地址；内网 HTTP 需明确允许"; return@action }
+            catch (_: Exception) { server.requestFocus(); server.error = "请输入有效地址；内网 HTTP 需明确允许"; return@action }
             AlertDialog.Builder(this).setTitle("确认这仍是你的服务器？")
                 .setMessage("$origin\n\n将向此地址提交现有设备凭证进行验证。确认是同一后端后继续；验证失败会保留原连接。")
                 .setNegativeButton("取消",null).setPositiveButton("验证地址") { _, _ ->
@@ -197,8 +211,8 @@ class ConnectionActivity : ComponentActivity() {
     private fun dashboard(current: Connection, summary: String) {
         route = "dashboard"
         startPage("服务器与同步", "设备凭证已保存，无需重复配对。")
-        val panel = style.panel()
-        panel.addView(style.label(if (current.enabled) "已配对" else "同步已暂停",20f,bold=true))
+        val panel = style.panel(if (current.enabled) style.selected else style.warning)
+        panel.addView(style.statusHeading(dev.simlink.gateway.R.drawable.ic_sync, if (current.enabled) "已配对" else "同步已暂停", !current.enabled))
         panel.addView(style.label(current.server))
         panel.addView(style.label(summary,14f,style.muted))
         if (current.notice.isNotBlank()) panel.addView(style.label(current.notice,14f,style.muted))
@@ -223,7 +237,6 @@ class ConnectionActivity : ComponentActivity() {
                     }.show()
             } }.show()
         }
-        action("返回") { finish() }
     }
     private fun <T> work(message: String, task: () -> T, success: (T) -> Unit) {
         if (busy) return

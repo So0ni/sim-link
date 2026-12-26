@@ -71,8 +71,16 @@ class GatewayApi(private val server: String, private val cancellation: RequestCa
     fun sendCapability(enabled: Boolean, token: String) { check(request("/api/v1/device/send-capability",JSONObject().put("enabled",enabled),token).getBoolean("ok")) }
     fun claimCommand(requestId: String, token: String) = request("/api/v1/device/commands/claim",JSONObject().put("requestId",requestId),token)
     fun commandResult(id: String, body: JSONObject, token: String) { check(request("/api/v1/device/commands/$id/result",body,token).getString("id") == id) }
-    fun inventory(body: JSONObject, token: String) { check(request("/api/v1/device/sims", body, token).getBoolean("ok")) }
-    fun heartbeat(token: String) { check(request("/api/v1/device/heartbeat", JSONObject(), token).getLong("receivedAt") >= 0) }
+    fun inventory(body: JSONObject, token: String): Long {
+        val response = request("/api/v1/device/sims", body, token)
+        check(response.getBoolean("ok"))
+        return response.optLong("serverTime", 0)
+    }
+    fun confirmNumber(body: JSONObject, token: String) {
+        check(request("/api/v1/device/sims/number", body, token).getBoolean("ok"))
+    }
+    fun heartbeat(token: String): Long = request("/api/v1/device/heartbeat", JSONObject(), token)
+        .getLong("receivedAt").also { check(it >= 0) }
     fun unpair(token: String) {
         try { check(request("/api/v1/device/unpair", JSONObject(), token).getBoolean("ok")) }
         catch (error: ApiFailure) { if (error.status != 401) throw error } // Already revoked / lost successful response.

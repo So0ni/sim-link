@@ -26,20 +26,55 @@ class SimInventory(private val context: Context) {
                 ?: return SimSnapshot("unavailable", emptyList())
             if (subscriptions.any { it.subscriptionId < 0 || it.simSlotIndex < 0 })
                 return SimSnapshot("unavailable", emptyList())
-            subscriptions.map { SimObservation(it.subscriptionId, it.simSlotIndex, it.carrierName?.toString().orEmpty().take(80)) }
+            if (subscriptions.distinctBy { it.subscriptionId }.size != subscriptions.size ||
+                subscriptions.distinctBy { it.simSlotIndex }.size != subscriptions.size)
+                return SimSnapshot("unavailable", emptyList())
+            subscriptions.map {
+                SimObservation(it.subscriptionId, it.simSlotIndex, it.carrierName?.toString().orEmpty().take(80),
+                    it.carrierId.takeIf { id -> id >= 0 })
+            }
         } catch (_: Exception) { return SimSnapshot("unavailable", emptyList()) }
         val db = GatewayDatabase.get(context).writableDatabase
         db.beginTransaction()
         try {
-            val previous = db.rawQuery("SELECT local_key,sub_id,slot_index,carrier FROM sim_mappings", null).use { c ->
-                buildList { while (c.moveToNext()) add(SimMapping(c.getString(0), SimObservation(c.getInt(1),c.getInt(2),c.getString(3)))) }
+            val previous = db.rawQuery(
+                "SELECT local_key, sub_id, slot_index, carrier, carrier_id, missing_since, recovery_id, send_after FROM sim_mappings",
+                null
+            ).use { c ->
+                buildList {
+                    while (c.moveToNext()) add(SimMapping(
+                        c.getString(0),
+                        SimObservation(c.getInt(1), c.getInt(2), c.getString(3), if (c.isNull(4)) null else c.getInt(4)),
+                        if (c.isNull(5)) null else c.getLong(5),
+                        c.getString(6), c.getLong(7)
+                    ))
+                }
             }
-            val current = reconcileSims(previous, observed) { UUID.randomUUID().toString() }
-            db.execSQL("DELETE FROM sim_mappings")
-            current.forEach { db.execSQL("INSERT INTO sim_mappings VALUES(?,?,?,?)", arrayOf<Any>(it.key,it.observation.subscriptionId,it.observation.slotIndex,it.observation.carrier)) }
+            val rows = reconcileSims(previous, observed, System.currentTimeMillis()) { UUID.randomUUID().toString() }
+            if (previous != rows) {
+                db.execSQL("DELETE FROM sim_mappings")
+                rows.forEach {
+                    val sim = it.observation
+                    db.execSQL(
+                        "INSERT INTO sim_mappings(local_key,sub_id,slot_index,carrier,carrier_id,missing_since,recovery_id,send_after) VALUES(?,?,?,?,?,?,?,?)",
+                        arrayOf<Any?>(it.key, sim.subscriptionId, sim.slotIndex, sim.carrier, sim.carrierId, it.missingSince, it.recoveryId, it.sendAfter)
+                    )
+                }
+            }
             db.setTransactionSuccessful()
-            SimSnapshot("available", current)
+            SimSnapshot("available", rows.filter { it.missingSince == null })
         } finally { db.endTransaction() }
+    }
+    /** Use server time, never the handset clock. A stale ACK cannot clear a newer interruption. */
+    fun confirmRecovery(snapshot: SimSnapshot, serverTime: Long) = synchronized(lock) {
+        require(serverTime > 0)
+        val db = GatewayDatabase.get(context).writableDatabase
+        snapshot.sims.filter { it.recoveryId != null }.forEach {
+            db.execSQL(
+                "UPDATE sim_mappings SET recovery_id=NULL,send_after=max(send_after,?) WHERE local_key=? AND recovery_id=? AND missing_since IS NULL",
+                arrayOf<Any?>(serverTime, it.key, it.recoveryId)
+            )
+        }
     }
     companion object { private val lock = Any() }
 }

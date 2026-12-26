@@ -1,7 +1,10 @@
+import { Eye, EyeSlash, LockSimple } from "@phosphor-icons/react";
+import { Brand } from "../../shared/ui/PageBrand.tsx";
 import { useEffect, useState } from "react";
 import { ApiError, errorText } from "../../shared/api/client.ts";
 import type { SessionController } from "./session.ts";
 export function LoginPage({ auth }: { auth: SessionController }) {
+  const [reveal, setReveal] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -19,7 +22,7 @@ export function LoginPage({ auth }: { auth: SessionController }) {
     return () => window.clearInterval(timer);
   }, [retryAt]);
   return (
-    <main className="auth-screen">
+    <main className="auth-screen login-screen">
       <form
         className="auth-card live-form"
         onSubmit={async (e) => {
@@ -46,29 +49,33 @@ export function LoginPage({ auth }: { auth: SessionController }) {
           }
         }}
       >
-        <div className="wordmark">SIMLink</div>
-        <p className="eyebrow">你的 SIM，随时在身边</p>
+        <div className="wordmark"><Brand /></div>
         <h1>欢迎回来</h1>
-        <p className="muted">登录后访问你的短信与设备。</p>
+        <p className="muted">登录后查看短信、来电和已配对设备。</p>
         <label htmlFor="password">管理员密码</label>
-        <input
-          id="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          minLength={12}
-          maxLength={1024}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          aria-describedby="login-error"
-        />
+        <div className="password-field">
+          <input
+            id="password"
+            type={reveal ? "text" : "password"}
+            autoComplete="current-password"
+            required
+            minLength={12}
+            maxLength={1024}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            aria-describedby="login-error"
+          />
+          <button type="button" aria-label={reveal ? "隐藏密码" : "显示密码"} onClick={() => setReveal(!reveal)}>
+            {reveal ? <EyeSlash size={21} /> : <Eye size={21} />}
+          </button>
+        </div>
         <p id="login-error" className="error" role="alert">
           {error}
         </p>
         <button className="primary full" disabled={busy || remaining > 0}>
           {busy ? "正在登录…" : remaining > 0 ? `${remaining} 秒后重试` : "登录"}
         </button>
-        <p className="auth-hint">登录后将在此设备保持登录。</p>
+        <p className="auth-hint"><LockSimple size={16} aria-hidden /> 此设备将保持登录，请使用受信任的设备。</p>
         <p className="field-help">首次使用需由部署者初始化管理员密码。</p>
       </form>
     </main>

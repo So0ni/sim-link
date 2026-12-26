@@ -5,7 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Schema owner. Opening a P0 database preserves messages and never enrolls historical SMS. */
-class GatewayDatabase private constructor(context: Context) : SQLiteOpenHelper(context, "gateway.db", null, 7) {
+class GatewayDatabase private constructor(context: Context) : SQLiteOpenHelper(context, "gateway.db", null, 8) {
     init { setWriteAheadLoggingEnabled(true) }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE messages (id TEXT PRIMARY KEY, address TEXT NOT NULL, body TEXT NOT NULL, sub_id INTEGER NOT NULL, time INTEGER NOT NULL, outgoing INTEGER NOT NULL, interrupted INTEGER NOT NULL DEFAULT 0)")
@@ -16,6 +16,7 @@ class GatewayDatabase private constructor(context: Context) : SQLiteOpenHelper(c
         createCommands(db)
         createCalls(db)
         upgradeCallMapping(db)
+        upgradeSimMapping(db)
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createSyncTables(db)
@@ -24,6 +25,13 @@ class GatewayDatabase private constructor(context: Context) : SQLiteOpenHelper(c
         if (oldVersion < 5) createCommands(db)
         if (oldVersion < 6) createCalls(db)
         if (oldVersion < 7) upgradeCallMapping(db)
+        if (oldVersion < 8) upgradeSimMapping(db)
+    }
+    private fun upgradeSimMapping(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE sim_mappings ADD COLUMN carrier_id INTEGER")
+        db.execSQL("ALTER TABLE sim_mappings ADD COLUMN missing_since INTEGER")
+        db.execSQL("ALTER TABLE sim_mappings ADD COLUMN recovery_id TEXT")
+        db.execSQL("ALTER TABLE sim_mappings ADD COLUMN send_after INTEGER NOT NULL DEFAULT 0")
     }
     private fun upgradeCallMapping(db: SQLiteDatabase) {
         db.execSQL("ALTER TABLE call_events ADD COLUMN sim_key TEXT")

@@ -190,7 +190,7 @@ test('v1 migration removes revoked devices without losing SMS IDs or active cred
   db.close();
   const migrated = openStore(path);
   try {
-    assert.equal(migrated.pragma('user_version',{simple:true}),12);
+    assert.equal(migrated.pragma('user_version',{simple:true}),13);
     assert.deepEqual(migrated.prepare('SELECT id,token_hash,last_seen_at FROM devices').all(),[{id:'live',token_hash:'hash-live',last_seen_at:null}]);
     assert.equal(migrated.prepare('SELECT device_id FROM messages WHERE sequence=7').get().device_id,'old');
     assert.deepEqual(migrated.prepare('SELECT is_read,read_version FROM messages WHERE sequence=7').get(), {is_read:0,read_version:0});
@@ -343,4 +343,93 @@ test('reading pagination tolerates rows moving ahead; state and clock persist on
     assert.equal((await app.inject({url:'/api/v1/messages',headers})).json().messages[0].isRead,false);
     assert.equal((await patch([{sequence:1,readVersion:106}],true)).json().states[0].readVersion,107);
   } finally { await app.close(); }
+});
+
+test('confirming a number requires this device and an exact active mapping, and preserves manual edits', async t => {
+  const { app, headers } = await fixture(t);
+  const device = await pair(app, headers);
+  const other = await pair(app, headers);
+  const auth = { authorization: `Bearer ${device.deviceToken}` };
+  const sim = { key: '00000000-0000-4000-8000-000000000091', subscriptionId: 3, slotIndex: 1 };
+  const report = sims => app.inject({ method: 'POST', url: '/api/v1/device/sims', headers: auth, payload: { status: 'available', sims } });
+  const confirm = (values = {}, h = auth) => app.inject({ method: 'POST', url: '/api/v1/device/sims/number',
+    headers: h, payload: { ...sim, phoneNumber: '+1 (202) 555-0101', ...values } });
+  const list = async () => (await app.inject({ url: '/api/v1/sims', headers })).json().sims;
+  const current = { ...sim, carrier: 'Test' };
+  assert.ok((await report([current])).json().serverTime > 0);
+  assert.equal((await confirm({}, headers)).statusCode, 401);
+  assert.equal((await confirm({}, { authorization: `Bearer ${other.deviceToken}` })).statusCode, 409);
+  for (const values of [{ slotIndex: 0 }, { subscriptionId: 2 }, { key: sim.key.replace(/1$/, '2') }])
+    assert.equal((await confirm(values)).statusCode, 409);
+  assert.equal((await confirm({ phoneNumber: '555;1234' })).statusCode, 400);
+  assert.equal((await confirm({ phoneNumber: '' })).statusCode, 400);
+  assert.equal((await confirm()).statusCode, 200);
+  assert.equal((await confirm()).statusCode, 200);
+  await report([{ ...current, carrier: '' }]);
+  const row = (await list())[0];
+  assert.equal(row.phoneNumber, '+12025550101');
+  await app.inject({ method: 'PATCH', url: `/api/v1/sims/${row.id}`, headers, payload: { name: 'Work', phoneNumber: '+12025550100' } });
+  assert.equal((await confirm()).statusCode, 409);
+  assert.equal((await list())[0].phoneNumber, '+12025550100');
+  await report([]);
+  assert.equal((await confirm({ phoneNumber: '+12025550100' })).statusCode, 409);
+});
+
+test('history links are reversible, device scoped and never rewrite original message keys', async t => {
+  const { app, headers } = await fixture(t);
+  const device = await pair(app, headers);
+  const other = await pair(app, headers);
+  const sim = n => ({ key: `00000000-0000-4000-8000-00000000000${n}`, subscriptionId: 1, slotIndex: 0, carrier: 'Test' });
+  const auth = d => ({ authorization: `Bearer ${d.deviceToken}` });
+  const report = (d, sims, status = 'available') => app.inject({ method: 'POST', url: '/api/v1/device/sims', headers: auth(d), payload: { status, sims } });
+  const list = async () => (await app.inject({ url: '/api/v1/sims', headers })).json().sims;
+  await report(device, [sim(1)]);
+  await app.inject({ method: 'POST', url: '/api/v1/device/messages', headers: auth(device), payload: { ...event, simKey: sim(1).key } });
+  await report(device, [sim(2)]);
+  await report(other, [sim(3)]);
+  const [old, current, foreign] = await list();
+  const link = (id, targetId, h = headers) => app.inject({ method: 'PATCH', url: `/api/v1/sims/${id}/history`, headers: h, payload: { targetId } });
+  assert.equal((await link(old.id, current.id, { cookie: headers.cookie, origin })).statusCode, 403);
+  assert.equal((await link(old.id, foreign.id)).statusCode, 409);
+  assert.equal((await link(current.id, current.id)).statusCode, 409);
+  assert.equal((await link(old.id, current.id)).statusCode, 200);
+  assert.equal((await list())[0].historyTargetId, current.id);
+  assert.equal((await app.inject({ url: '/api/v1/messages', headers })).json().messages[0].simKey, old.simKey);
+  await report(device, [], 'unavailable');
+  assert.deepEqual((await list()).map(s => s.state), ['inactive', 'unknown', 'active']);
+  assert.equal((await link(old.id, current.id)).statusCode, 409);
+  assert.equal((await link(old.id, null)).statusCode, 200);
+  assert.equal((await list())[0].historyTargetId, null);
+  await report(device, [sim(2)]);
+  await link(old.id, current.id);
+  await report(device, [sim(1)]);
+  assert.equal((await list())[0].historyTargetId, null);
+});
+
+test('v12 migration keeps the SIM UUID, confirmed number, SMS and calls intact', async t => {
+  const { openStore } = await import('../src/platform/store.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'simlink-sims-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'db');
+  let db = openStore(path);
+  db.exec(`
+    DROP TABLE sim_history;
+    PRAGMA user_version=12;
+    INSERT INTO sims(id,device_id,local_key,subscription_id,slot_index,carrier,name,phone_number,state,reported_at)
+      VALUES('s','d','key',1,0,'Test','Home','+12025550100','active',100);
+    INSERT INTO messages(device_id,event_id,sender,body,received_at,synced_at,sim_key)
+      VALUES('d','sms','Test','Test',20,30,'key');
+    INSERT INTO calls(device_id,event_id,outcome,started_at,duration_seconds,synced_at,sim_key)
+      VALUES('d','call','missed',20,0,30,'key');
+  `);
+  db.close();
+  db = openStore(path);
+  try {
+    assert.equal(db.pragma('user_version', { simple: true }), 13);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM sim_history').get().n, 0);
+    assert.deepEqual(db.prepare('SELECT id,name,phone_number FROM sims WHERE local_key=?').get('key'),
+      { id: 's', name: 'Home', phone_number: '+12025550100' });
+    assert.equal(db.prepare('SELECT sim_key FROM calls').get().sim_key, 'key');
+    assert.equal(db.prepare('SELECT sim_key FROM messages').get().sim_key, 'key');
+  } finally { db.close(); }
 });

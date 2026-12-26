@@ -1,3 +1,4 @@
+import { Devices } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient, errorText } from '../../shared/api/client.ts';
 import { RefreshButton } from '../../shared/ui/RefreshButton.tsx';
@@ -47,7 +48,7 @@ export function SessionSettings({ api }: { api: ApiClient }) {
     } finally { running.current = false; setBusy(false); }
   }
   return <section className="live-card session-settings">
-    <div className="live-section-heading"><h2>已登录设备</h2><RefreshButton label="刷新登录设备" onRefresh={async () => { if (!running.current) await refresh(); }} /></div>
+    <div className="live-section-heading"><h2><Devices size={22} aria-hidden />已登录设备</h2><RefreshButton label="刷新登录设备" onRefresh={async () => { if (!running.current) await refresh(); }} /></div>
     <p className="field-help">按浏览器登录会话列出，同一设备可能有多个会话。最近访问指打开或返回应用，不包含后台检查。</p>
     {items === null && !error && <div className="session-placeholder" aria-label="正在加载登录设备" role="status" />}
     {items && <ul className="session-list">{items.map(item => <li key={item.id}>

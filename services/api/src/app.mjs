@@ -104,7 +104,7 @@ export function createApp({
     apiVersion: 1,
     serverVersion: "0.1.0",
     serverId: dependencies.devices.serverId,
-    capabilities: ["sms.receive", "device.heartbeat", "device.unpair", "sim.inventory", "device.identity", "sms.send.v1", "calls.receive.v1"],
+    capabilities: ["sms.receive", "device.heartbeat", "device.unpair", "sim.inventory", "sim.number.v1", "sim.history.v1", "device.identity", "sms.send.v1", "calls.receive.v1"],
   }));
   return app;
 }

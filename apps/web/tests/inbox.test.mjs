@@ -27,3 +27,13 @@ test('relative labels age without new messages and handle calendar year boundari
  assert.equal(conversationTime(at,at+6*3600000),'昨天 20:00');
  assert.equal(conversationTime(at,at+24*3600000),'2025年12月31日');
 });
+
+import { localSearch } from '../src/shared/ui/search.ts';
+test('local search matches formatted numbers and literal text without combining unrelated digits in the body', () => {
+  assert.ok(localSearch('202555')('+1 (202) 555-0100'));
+  assert.ok(localSearch('  abc ')('Phone', 'Example ABC'));
+  assert.ok(localSearch('[test]')('Example', '[test]'));
+  assert.ok(localSearch('  ')('号码未提供'));
+  assert.equal(localSearch('1234')('Example', '12 items, 34 boxes'), false);
+  assert.equal(localSearch('202')('号码未提供'), false);
+});

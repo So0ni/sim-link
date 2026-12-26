@@ -5,7 +5,7 @@ Android 14+ 原生 Kotlin 网关。已有本地短信收发实验，并加入扫
 ## 工具链
 
 - minSdk 34（Android 14）；compileSdk / targetSdk 37。
-- Android Gradle Plugin 9.2.1，自带 Kotlin；Gradle Wrapper 9.4.1（分发文件 SHA-256 已固定）。
+- Android Gradle Plugin 9.2.1，使用内置 Kotlin 支持，构建类路径约束见根 build.gradle.kts（Kotlin Gradle Plugin 2.4.21）；Gradle Wrapper 9.4.1（分发文件 SHA-256 已固定）。
 - SDK 平台安装包名为 `platforms;android-37.0`（Gradle 中仍为 `compileSdk = 37`）；SDK Build Tools 36.0.0；Java 源码目标 17。已用 Android Studio 自带 JBR 25 构建。
 - 本机 SDK 路径写在被忽略的 `local.properties`，其他开发者自行配置 `sdk.dir`，或设置 `ANDROID_HOME`。
 
@@ -28,12 +28,12 @@ adb -s DEVICE_SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s DEVICE_SERIAL shell am start -n dev.simlink.gateway/.MainActivity
 ```
 
-不要用 `-g` 或脚本自动授予短信权限。用户在手机“运行”页主动授权接收短信与读取 SIM；“发送”页单独申请发送权限。如果安装器或系统不允许授予受限制的短信权限，记录结果，不能通过绕过权限来宣称验证成功。
+不要用 `-g` 或脚本自动授予短信权限。用户从「运行」或「设置」进入「短信与 SIM 权限」主动授权。安装器或系统拒绝授予受限权限时，记录实际结果。
 
-- **运行**：实际权限、当前活动 SIM、系统默认短信应用信息。
-- **短信**：授权之后收到的新短信、本应用提交的发件、分段结果。长短信合并接收；同一订阅/PDU 摘要重复广播去重。列表只展示最近 100 条，历史数据仍在本地数据库。
-- **新建**：显式选择订阅与卡槽、国际号码、正文；提交前重新检查卡槽/订阅存在。点击即真实发送，可能产生费用。
-- **设置**：系统版本、实验范围、验证步骤与应用系统设置入口。
+- **运行** 根据当前状态给出连接、检查同步、补齐权限或检查 SIM 的入口。运行条件与服务器、机型、电量分组展示。
+- **短信** 可筛选全部、收件和发件，查看最近 100 条本机记录及同步或发送结果。更早的数据仍在本地数据库。
+- **设置** 管理服务器与同步、来电同步、SIM、短信权限和后台运行。配置子页返回原入口。
+- **本机测试发送** 仅限 Debug 版，在「设置 → 诊断与帮助」打开。选择 SIM 后填写国际号码和正文，点击发送会实际发出短信，可能产生费用。
 
 ## 当前实现的可靠性边界
 
@@ -61,8 +61,8 @@ P0 先测非默认应用路线，避免在没有实现默认角色完整职责�
 
 本机 HyperOS OS3.0.306.0.WOPCNXM 的两次发送测试均出现额外确认框，已定位为小米安全中心 `SendSmsVerificationActivity`；`SEND_SMS` 权限和标准 AppOps 已允许。手动确认后成功发出不代表支持无人值守发件。是否存在官方持续允许配置、默认短信角色是否改变此行为均未验证，详见 [验证记录](docs/P0-VALIDATION.md)。
 
-- `./gradlew :app:testDebugUnitTest`：16 项发送、URL/HTTP 策略、同步幂等与取消测试。
-- `./gradlew :app:lintDebug`：当前 0 错误；3 个建议为 Gradle 有更新版本、adaptive icon 的 v26 目录、确认是否必须具有电话硬件。固定官方 AGP 兼容版本且本实验依赖实体 SIM，暂保留并说明。
+- `./gradlew :app:testDebugUnitTest` 覆盖运行页引导、发送、地址策略、同步幂等、来电等逻辑。
+- `./gradlew :app:lintDebug` 生成静态检查报告，见 `app/build/reports/lint-results-debug.html`。
 - `./gradlew :app:assembleDebug`：实际生成 debug APK。
 - 真机测试按 [P0 验证表](docs/P0-VALIDATION.md) 执行，未执行的项不得标为通过。
 
@@ -76,9 +76,11 @@ Debug APK 可勾选内网 HTTP 调试；Release 仍强制 HTTPS，普通证书�
 
 本轮 Debug、未签名 Release 构建和 JVM 检查通过；release APK 不是可直接安装的正式签名发行版。该阶段的数据库 v2 迁移/Keystore/JobScheduler 和页面操作当时尚待在线真机；后续已完成公网部署与模拟器收件；本段是当时的构建记录。
 
-### SIM 清单（0.3.0-p1）
+### SIM 清单与可选本机号码（0.6.0-sim，code 16）
 
-使用已有读取 SIM 权限上报卡槽、订阅与运营商，并在收件时固定本地映射。数据库 v3 保留旧队列，旧记录不猜测卡归属。先升级后端再升级 APK；本地映射、号码命名及兼容规则见 [SIM 映射](../../docs/SIM-MAPPING.md)。号码由用户在 Web 设备页手动填写，不增加 READ_PHONE_NUMBERS 权限。
+读取 SIM 权限用于上报卡槽、订阅与运营商，在收件时固定本地映射。运营商显示名变化不再创建新卡，短暂掉卡后恢复会阻止旧发件任务继续执行。SQLite v8 保留原映射和队列。先升级服务端，再用原签名覆盖安装 APK，勿清除应用数据。
+
+在「设置 → SIM 卡」单独申请可选的 `READ_PHONE_NUMBERS`。系统可能没有提供正确号码，配对后可手填。核对并确认后才会向当前服务器保存该卡号码，日常清单不含号码。修改已有号码请使用 Web「设备」。详见 [SIM 映射](../../docs/SIM-MAPPING.md)。
 
 ### 安装身份与地址迁移（0.3.1-p1）
 

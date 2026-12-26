@@ -173,10 +173,10 @@ test('SIM phone labels change independently of immutable conversation and histor
   assert.notEqual(simLabel({ ...message, simKey: null }, [sim]), simTitle(sim));
 });
 
-import { simTabs } from '../src/features/inbox/model.ts';
+import { inboxFilters } from '../src/features/inbox/model.ts';
 test('duplicate phone labels stay distinguishable without merging devices', () => {
   const sim = { id: 'a', deviceId: 'device-a', simKey: 'mapping-a', subscriptionId: 1, slotIndex: 0, carrier: 'Test', name: '', phoneNumber: '+12025550100', state: 'active', reportedAt: 1 };
-  const tabs = simTabs([], [sim, { ...sim, id: 'b', deviceId: 'device-b' }]);
+  const { tabs } = inboxFilters([], [sim, { ...sim, id: 'b', deviceId: 'device-b' }]);
   assert.equal(tabs.length, 2);
   assert.notEqual(tabs[0][0], tabs[1][0]);
   assert.notEqual(tabs[0][1], tabs[1][1]);
@@ -223,4 +223,36 @@ test('Retry-After seconds and HTTP dates survive the API error path without inva
   const api=new ApiClient(); let unauthorized=false; api.onUnauthorized=()=>{unauthorized=true;};
   await assert.rejects(api.request('/auth/login',{method:'POST',body:{password:'fictional-password'},authenticated:false}),e=>e instanceof ApiError && e.retryAfter===37 && errorText(e).includes('37'));
   assert.equal(unauthorized,false);
+});
+
+test('only active mappings become tabs, keeping old, detached and unknown sources searchable', () => {
+  const active = { id: 'a', deviceId: 'phone', simKey: 'abc1', state: 'active', name: 'Work', slotIndex: 0 };
+  const sources = ['inactive','unknown','detached'].map((state, i) => ({ ...active, state, id: String(i), simKey: 'old'+i }));
+  const legacy = { deviceId: 'phone', simKey: null, subscriptionId: 3 };
+  const filters = inboxFilters([...sources, legacy], [active, ...sources]);
+  assert.deepEqual(filters.tabs, [[mappingKey(active), 'Work']]);
+  assert.equal(filters.other.length, 4);
+  for (const source of [...sources, legacy]) {
+    assert.ok(filters.includes('history', simKey(source)));
+    assert.ok(filters.includes('all', simKey(source)));
+    assert.ok(!filters.includes(mappingKey(active), simKey(source)));
+    assert.ok(filters.labels.has(simKey(source)));
+  }
+  assert.ok(!filters.includes('history', mappingKey(active)));
+});
+
+test('explicit history links only widen same-device active filters, keeping original threads separate', () => {
+  const active = { id: 'a', deviceId: 'phone', simKey: 'abc1', state: 'active', name: 'Work', phoneNumber: '+12025550100', slotIndex: 0 };
+  const source = { ...active, id: 'b', simKey: 'old', state: 'inactive', historyTargetId: 'a' };
+  const filters = inboxFilters([], [source, active]);
+  assert.equal(filters.tabs.length, 1);
+  assert.ok(filters.includes(mappingKey(active), mappingKey(source)));
+  assert.ok(!filters.includes(mappingKey(source), mappingKey(active)));
+  assert.ok(filters.includes('history', mappingKey(source)));
+  assert.match(filters.labels.get(mappingKey(source)), /历史/);
+  for (const change of [{ historyTargetId: null }, { deviceId: 'foreign' }, { state: 'unknown' }, { state: 'active' }]) {
+    const other = { ...source, ...change };
+    assert.ok(!inboxFilters([], [active, other]).includes(mappingKey(active), mappingKey(other)));
+  }
+  assert.ok(!inboxFilters([], [{ ...active, state: 'inactive' }, source]).includes(mappingKey(active), mappingKey(source)));
 });

@@ -26,7 +26,7 @@ export function DevicesPage({ api }: { api: ApiClient }) {
   const [pairingTarget, setPairingTarget] = useState("");
   const [devices, setDevices] = useState<Device[]>(cached?.devices??[]);
   const [pairing, setPairing] = useState<Pairing | null>(null);
-  useEffect(()=>{if(pairing)pairingPanel.current?.scrollIntoView({behavior:"smooth",block:"start"});},[pairing]);
+  useEffect(()=>{if(pairing)pairingPanel.current?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",block:"start"});},[pairing]);
   const [callsLoaded,setCallsLoaded]=useState(false);
   const [calls,setCalls]=useState<CallStatus[]>([]);
   const [callError,setCallError]=useState("");
@@ -87,7 +87,14 @@ export function DevicesPage({ api }: { api: ApiClient }) {
       <p className="field-help refresh-time">{updatedAt ? `刷新于 ${new Date(updatedAt).toLocaleTimeString()}` : "尚未刷新"}</p>
       <section className="paired-devices" aria-label="已配对设备">
         <div className="paired-heading"><h2>已配对设备</h2><span>{devices.length} 台</span></div>
-        {loading && !updatedAt ? <p className="field-help">正在加载…</p> : !devices.length && <p className="field-help">还没有已配对设备，请在下方添加。</p>}
+        {loading && !updatedAt ? <p className="field-help">正在加载…</p> : !devices.length && !error && <div className="device-start">
+          <h3>连接第一部 Android 手机</h3>
+          <p>生成配对二维码，再用手机上的 SIMLink 扫码。配对后可在这里查看 SIM 和同步状态。</p>
+          <button className="primary" onClick={() => {
+            setAdding(true);
+            requestAnimationFrame(() => pairingPanel.current?.querySelector("button")?.focus());
+          }}>添加设备</button>
+        </div>}
         {devices.map(device=><DeviceCard key={device.id} device={device} calls={calls.find(c=>c.deviceId===device.id)} callError={callError} callLoading={!callsLoaded} sims={sims.filter(s=>s.deviceId===device.id)} api={api} busy={busy}
           saved={()=>setReload(v=>v+1)} recover={()=>void recover(device)} revoke={async()=>{
             if(!window.confirm(`解除“${device.name}”的配对并移除设备条目？凭证立即失效，已保存短信保留。`))return;
@@ -95,13 +102,13 @@ export function DevicesPage({ api }: { api: ApiClient }) {
             try{await revokeDevice(api,device.id);setReload(v=>v+1);}catch(err){setError(errorText(err));}finally{setBusy(false);}
           }}/>) }
       </section>
-      <details ref={pairingPanel} className="live-card device-add" open={adding||!!pairing} onToggle={e=>setAdding(e.currentTarget.open)}>
+      <details ref={pairingPanel} className="live-card device-add" open={adding} onToggle={e=>{ setAdding(e.currentTarget.open); if (!e.currentTarget.open) setPairing(null); }}>
         <summary>添加设备</summary>
         <p>
           使用 Android 的「服务器与同步 → 扫码配对」扫描二维码。凭证有效期五分钟，
           使用一次后失效；确认服务器后，仅上传后续新短信。
         </p>
-        <button
+        {!pairing && <button
           className="primary"
           disabled={busy}
           onClick={async () => {
@@ -117,8 +124,8 @@ export function DevicesPage({ api }: { api: ApiClient }) {
             }
           }}
         >
-          生成配对二维码
-        </button>
+          {busy ? "正在处理…" : "生成配对二维码"}
+        </button>}
         {pairing && (
           <div className="live-form">
             {pairingTarget && <p role="status">恢复绑定：{pairingTarget} · 扫描成功后旧凭证失效</p>}
