@@ -160,3 +160,45 @@ test('badge OS writes are ordered, zero clears, invalid values ignored',async t=
  const {updateAppBadge}=await import('../src/pwa/badge.ts');
  await Promise.all([updateAppBadge(530),updateAppBadge(0),updateAppBadge(-1),updateAppBadge(NaN)]);assert.deepEqual(seen,[530,0]);
 });
+
+import {closeMatching, reconcileNotifications} from '../src/pwa/notifications.ts';
+test('cleanup is exact by event type and ID, even without notification.tag', async () => {
+ const closed=[];
+ const items=['message:7','call:7','message:8','test:1','other'].map(tag=>({tag,close:()=>closed.push(tag)}));
+ items.push({tag:'',data:{eventKey:'message:9'},close:()=>closed.push('fallback')});
+ closeMatching(items,['message:7','message:9','test:1','other']);
+ assert.deepEqual(closed,['message:7','fallback']);
+ const controller=new AbortController();
+ const api={request: async (path,options)=>{
+  assert.equal(path,'/push/notifications/status');
+  assert.deepEqual(options.body,{tags:['message:7','call:7','message:8','message:9']});
+  return {dismiss:['call:7']};
+ }};
+ await reconcileNotifications(api,controller.signal,async()=>items);
+ assert.deepEqual(closed,['message:7','fallback','call:7']);
+ await reconcileNotifications({request:assert.fail},controller.signal,async()=>[]);
+ controller.abort();
+ await reconcileNotifications({request:assert.fail},controller.signal,async()=>items);
+ assert.equal(closed.length,3);
+});
+test('late answers after session change do not close notifications',async()=>{
+ const c=new AbortController();
+ await reconcileNotifications({request:async()=>{c.abort();return {dismiss:['message:1']};}},c.signal,
+   async()=>[{tag:'message:1',close:assert.fail}]);
+});
+test('click closes the clicked event and its copies, logout removes only SIMLink notifications',async()=>{
+ const events={},closed=[],opened=[];
+ const items=['message:9','message:10','call:9','test:example','unrelated'].map(tag=>({tag,close:()=>closed.push(tag)}));
+ const context={URL,Set,self:{location:{origin:'https://sim.test'},addEventListener:(name,fn)=>events[name]=fn,
+   registration:{getNotifications:async()=>items},clients:{matchAll:async()=>[],openWindow:async link=>opened.push(link)}}};
+ vm.runInNewContext(source.replace('__BUILD_ID__','test').replace('__PRECACHE__','[]'),context);
+ let wait;
+ const waitUntil=p=>wait=p;
+ events.notificationclick({notification:{data:{url:'/#/inbox/thread',eventKey:'message:9'},close:()=>closed.push('click')},waitUntil});
+ await wait;
+ assert.deepEqual(closed,['click','message:9']);
+ assert.deepEqual(opened,['https://sim.test/#/inbox/thread']);
+ closed.length=0;
+ events.message({data:{type:'CLEAR_BADGE'},waitUntil});await wait;
+ assert.deepEqual(closed,['message:9','message:10','call:9','test:example']);
+});

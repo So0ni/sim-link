@@ -1,0 +1,135 @@
+.send-page[hidden] {
+  display: none;
+}
+.send-page {
+  overflow-y: auto;
+  padding-bottom: calc(100px + env(safe-area-inset-bottom));
+}
+.send-page label {
+  display: block;
+  margin: 0;
+}
+.send-page .live-card > p,
+.send-page .live-card > h2 {
+  margin: 0;
+}
+.send-page input:not([type="checkbox"]),
+.send-page select,
+.send-page textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--borderControl);
+  border-radius: 8px;
+  font: inherit;
+  background: var(--background);
+  color: inherit;
+}
+.command-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.command-card details {
+  margin: 12px 0;
+}
+
+/* Keep all send-page actions aligned with their owning section. */
+.send-content {
+  width: 100%;
+  max-width: 760px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.send-content > .live-card {
+  margin-top: 0;
+  max-width: none;
+}
+.sms-page-header > .title-row {
+  min-height: 48px;
+}
+.send-page {
+  padding-top: 24px;
+  padding-inline: 20px;
+}
+@media (max-width: 799px) {
+  .send-page {
+    padding-top: 14px;
+  }
+}
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  color: var(--primary);
+  border-radius: 12px;
+  text-decoration: none;
+}
+.back-link svg {
+  flex-shrink: 0;
+}
+.back-link:hover {
+  background: var(--surfaceSelected);
+}
+.send-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--borderSubtle);
+}
+.send-submit {
+  flex: 0 1 auto;
+  max-width: 50%;
+  overflow-wrap: anywhere;
+}
+.send-history {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.send-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.send-history-heading button {
+  flex-shrink: 0;
+}
+.send-history .command-card {
+  margin-top: 8px;
+  max-width: none;
+}
+.command-cancel {
+  justify-self: start;
+  max-width: 100%;
+}
+@media (max-width: 599px) {
+  .send-content {
+    gap: 24px;
+  }
+  .send-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .send-submit {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.send-actions .send-queue-help {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}

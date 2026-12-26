@@ -1,7 +1,8 @@
+import { useNotificationCleanup } from "../pwa/useNotificationCleanup.ts";
 import { CallsPage } from "../features/calls/CallsPage.tsx";
 import { useBadge } from "../pwa/useBadge.ts";
 import { SessionSettings } from "../features/auth/SessionSettings.tsx";
-import { PushSettings } from '../features/push/PushSettings.tsx';
+import { PushSettings } from "../features/push/PushSettings.tsx";
 import { Brand, PageBrand } from "../shared/ui/PageBrand.tsx";
 import { VIEW_CACHE_KEY } from "../shared/api/viewCache.ts";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -10,9 +11,9 @@ import { ApiClient, errorText } from "../shared/api/client.ts";
 import { SessionController } from "../features/auth/session.ts";
 import { PwaSettings } from "../pwa/PwaControls.tsx";
 import { LoginPage } from "../features/auth/LoginPage.tsx";
-import { InboxPage } from "../features/inbox/InboxPage.tsx";
+import { Messaging } from "./Messaging.tsx";
 import { DevicesPage } from "../features/devices/DevicesPage.tsx";
-import { SendPage } from '../features/send/SendPage.tsx';
+
 function useRoute() {
   const [path, setPath] = useState(location.hash.slice(1) || "/inbox");
   useEffect(() => {
@@ -30,35 +31,47 @@ function useRoute() {
 export function App() {
   const [auth] = useState(() => new SessionController(new ApiClient()));
   const state = useSyncExternalStore(auth.subscribe, auth.snapshot);
+  useNotificationCleanup(auth.api, state.status === "ready" ? state.session.id : undefined);
   useBadge(auth.api, state.status === "ready" ? state.session.id : undefined);
   const [path, go] = useRoute();
-  useEffect(()=>{
-    const viewport=window.visualViewport;
-    const sync=()=>{
-      const style=document.documentElement.style;
-      if(viewport&&viewport.scale===1){style.setProperty('--conversation-height',`${viewport.height}px`);style.setProperty('--conversation-top',`${viewport.offsetTop}px`);}
-      else {style.removeProperty('--conversation-height');style.removeProperty('--conversation-top');}
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const sync = () => {
+      const style = document.documentElement.style;
+      if (viewport && viewport.scale === 1) {
+        style.setProperty("--conversation-height", `${viewport.height}px`);
+        style.setProperty("--conversation-top", `${viewport.offsetTop}px`);
+      } else {
+        style.removeProperty("--conversation-height");
+        style.removeProperty("--conversation-top");
+      }
     };
-    sync();viewport?.addEventListener('resize',sync);viewport?.addEventListener('scroll',sync);
-    return()=>{viewport?.removeEventListener('resize',sync);viewport?.removeEventListener('scroll',sync);document.documentElement.style.removeProperty('--conversation-height');document.documentElement.style.removeProperty('--conversation-top');};
-  },[]);
+    sync();
+    viewport?.addEventListener("resize", sync);
+    viewport?.addEventListener("scroll", sync);
+    return () => {
+      viewport?.removeEventListener("resize", sync);
+      viewport?.removeEventListener("scroll", sync);
+      document.documentElement.style.removeProperty("--conversation-height");
+      document.documentElement.style.removeProperty("--conversation-top");
+    };
+  }, []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     void auth.restore();
-    const cleared=(event:StorageEvent)=>{if(event.key===VIEW_CACHE_KEY && event.newValue===null)auth.invalidate();};
-    window.addEventListener("storage",cleared);
+    const cleared = (event: StorageEvent) => {
+      if (event.key === VIEW_CACHE_KEY && event.newValue === null) auth.invalidate();
+    };
+    window.addEventListener("storage", cleared);
     const visible = () => {
-      if (
-        document.visibilityState === "visible" &&
-        auth.snapshot().status !== "guest"
-      )
+      if (document.visibilityState === "visible" && auth.snapshot().status !== "guest")
         void auth.restore();
     };
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("online", visible);
     return () => {
-      window.removeEventListener("storage",cleared);
+      window.removeEventListener("storage", cleared);
       document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("online", visible);
     };
@@ -68,9 +81,18 @@ export function App() {
     return (
       <main className="auth-screen">
         <div className="auth-card">
-          <div className="wordmark"><Brand /></div>
-          {state.status === "unavailable" && <><h1>暂时无法连接服务器</h1><p role="status">登录凭证已保留。连接恢复后即可继续。</p></>}
-          {state.status === "restoring" && <div className="startup-placeholder" aria-label="正在打开 SIMLink" role="status" /> }
+          <div className="wordmark">
+            <Brand />
+          </div>
+          {state.status === "unavailable" && (
+            <>
+              <h1>暂时无法连接服务器</h1>
+              <p role="status">登录凭证已保留。连接恢复后即可继续。</p>
+            </>
+          )}
+          {state.status === "restoring" && (
+            <div className="startup-placeholder" aria-label="正在打开 SIMLink" role="status" />
+          )}
           {state.status === "unavailable" && (
             <button className="primary" onClick={() => void auth.restore()}>
               重试连接
@@ -79,11 +101,15 @@ export function App() {
         </div>
       </main>
     );
-  const page = path.startsWith("/calls") ? "calls" : path.startsWith("/send") ? "send" : path.startsWith("/devices")
-    ? "devices"
-    : path.startsWith("/settings")
-      ? "settings"
-      : "inbox";
+  const page = path.startsWith("/calls")
+    ? "calls"
+    : path.startsWith("/send")
+      ? "send"
+      : path.startsWith("/devices")
+        ? "devices"
+        : path.startsWith("/settings")
+          ? "settings"
+          : "inbox";
   let selected: string | null = null;
   if (path.startsWith("/inbox/")) {
     try {
@@ -112,7 +138,10 @@ export function App() {
     </a>
   ));
   return (
-    <div className={`app-shell live-shell ${page==="inbox"&&selected?"conversation-open":""}`} key={state.session.id}>
+    <div
+      className={`app-shell live-shell ${page === "inbox" && selected ? "conversation-open" : ""}`}
+      key={state.session.id}
+    >
       <aside className="sidebar">
         <a href="#/inbox" aria-label="SIMLink" className="wordmark">
           <Brand />
@@ -122,19 +151,24 @@ export function App() {
           <span className="host">{location.host}</span>
         </div>
       </aside>
-      <SendPage api={auth.api} path={path} visible={page === "send"} onSent={command=>go(`/inbox/${encodeURIComponent(JSON.stringify([command.deviceId,command.simKey,command.recipient]))}`)} />
-      <InboxPage api={auth.api} selected={selected} go={go} visible={page==="inbox"} />
+      <Messaging api={auth.api} path={path} page={page} selected={selected} go={go} />
       {page === "calls" && <CallsPage api={auth.api} path={path} />}
       {page === "devices" && <DevicesPage api={auth.api} />}
       {page === "settings" && (
         <main className="main live-page settings-page">
-          <PageBrand /><div className="title-row"><h1>设置</h1></div>
+          <PageBrand />
+          <div className="title-row">
+            <h1>设置</h1>
+          </div>
           <div className="settings-grid">
             <PushSettings api={auth.api} />
             <PwaSettings />
             <SessionSettings api={auth.api} />
             <section className="live-card">
-              <h2><ShieldCheck size={22} aria-hidden />登录与数据</h2>
+              <h2>
+                <ShieldCheck size={22} aria-hidden />
+                登录与数据
+              </h2>
               <p>此设备默认保持登录，可主动退出。</p>
               <p className="field-help">
                 近期短信、设备和发件记录会缓存在此浏览器，退出登录后清除。远程发送需在手机主动启用。
@@ -166,7 +200,11 @@ export function App() {
           </div>
         </main>
       )}
-      <nav className="bottom-nav" aria-label="移动导航" onContextMenu={event => event.preventDefault()}>
+      <nav
+        className="bottom-nav"
+        aria-label="移动导航"
+        onContextMenu={(event) => event.preventDefault()}
+      >
         {nav}
       </nav>
     </div>

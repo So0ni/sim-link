@@ -1,33 +1,49 @@
 package dev.simlink.gateway.connection
 
-import org.json.JSONObject
+import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
-import java.net.HttpURLConnection
+import org.json.JSONObject
 
 class PairingResult(val deviceId: String, val token: String, val serverId: String)
 class ApiFailure(val status: Int, val hasRetryAfter: Boolean = false) : Exception("HTTP $status")
 class Cancelled : Exception()
 class RequestCancellation {
     val stopped = AtomicBoolean(false)
+
     @Volatile private var connection: HttpURLConnection? = null
-    fun attach(value: HttpURLConnection) { connection = value; if (stopped.get()) { value.disconnect(); throw Cancelled() } }
-    fun clear() { connection = null }
-    fun cancel() { stopped.set(true); connection?.disconnect() }
+    fun attach(value: HttpURLConnection) {
+        connection = value
+        if (stopped.get()) {
+            value.disconnect()
+            throw Cancelled()
+        }
+    }
+    fun clear() {
+        connection = null
+    }
+    fun cancel() {
+        stopped.set(true)
+        connection?.disconnect()
+    }
 }
 class GatewayApi(private val server: String, private val cancellation: RequestCancellation = RequestCancellation(), private val allowHttp: Boolean = false) {
-    init { require(serverOrigin(server, allowHttp) == server) }
+    init {
+        require(serverOrigin(server, allowHttp) == server)
+    }
     private fun request(path: String, body: JSONObject? = null, token: String? = null): JSONObject {
         if (cancellation.stopped.get()) throw Cancelled()
         val connection = URL(server + path).openConnection() as HttpURLConnection
         try {
             cancellation.attach(connection)
             connection.instanceFollowRedirects = false
-            connection.connectTimeout = 10000; connection.readTimeout = 10000
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
             connection.setRequestProperty("Accept", "application/json")
             token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
             if (body != null) {
-                connection.requestMethod = "POST"; connection.doOutput = true
+                connection.requestMethod = "POST"
+                connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 val bytes = body.toString().toByteArray(Charsets.UTF_8)
                 connection.setFixedLengthStreamingMode(bytes.size)
@@ -39,7 +55,10 @@ class GatewayApi(private val server: String, private val cancellation: RequestCa
             check(bytes.size <= 65536)
             if (cancellation.stopped.get()) throw Cancelled()
             return JSONObject(String(bytes, Charsets.UTF_8))
-        } finally { cancellation.clear(); connection.disconnect() }
+        } finally {
+            cancellation.clear()
+            connection.disconnect()
+        }
     }
     fun checkServer() {
         val result = request("/.well-known/sim-gateway")
@@ -52,7 +71,8 @@ class GatewayApi(private val server: String, private val cancellation: RequestCa
         require(name.isNotBlank() && name.length <= 80)
         val result = request("/api/v1/device/pair", JSONObject().put("pairingToken", pairingToken).put("name", name).put("apiVersion", 1).put("installationId", installationId))
         check(result.getInt("apiVersion") == 1)
-        val deviceId = result.getString("deviceId"); val deviceToken = result.getString("deviceToken")
+        val deviceId = result.getString("deviceId")
+        val deviceToken = result.getString("deviceToken")
         check(deviceId.isNotBlank() && Regex("[A-Za-z0-9_-]{43}").matches(deviceToken))
         return PairingResult(deviceId, deviceToken, result.getString("serverId"))
     }
@@ -68,9 +88,13 @@ class GatewayApi(private val server: String, private val cancellation: RequestCa
         check(result.getString("deviceId") == deviceId && result.getString("serverId") == serverId && result.getString("installationId") == installationId)
         return serverId
     }
-    fun sendCapability(enabled: Boolean, token: String) { check(request("/api/v1/device/send-capability",JSONObject().put("enabled",enabled),token).getBoolean("ok")) }
-    fun claimCommand(requestId: String, token: String) = request("/api/v1/device/commands/claim",JSONObject().put("requestId",requestId),token)
-    fun commandResult(id: String, body: JSONObject, token: String) { check(request("/api/v1/device/commands/$id/result",body,token).getString("id") == id) }
+    fun sendCapability(enabled: Boolean, token: String) {
+        check(request("/api/v1/device/send-capability", JSONObject().put("enabled", enabled), token).getBoolean("ok"))
+    }
+    fun claimCommand(requestId: String, token: String) = request("/api/v1/device/commands/claim", JSONObject().put("requestId", requestId), token)
+    fun commandResult(id: String, body: JSONObject, token: String) {
+        check(request("/api/v1/device/commands/$id/result", body, token).getString("id") == id)
+    }
     fun inventory(body: JSONObject, token: String): Long {
         val response = request("/api/v1/device/sims", body, token)
         check(response.getBoolean("ok"))
@@ -82,10 +106,15 @@ class GatewayApi(private val server: String, private val cancellation: RequestCa
     fun heartbeat(token: String): Long = request("/api/v1/device/heartbeat", JSONObject(), token)
         .getLong("receivedAt").also { check(it >= 0) }
     fun unpair(token: String) {
-        try { check(request("/api/v1/device/unpair", JSONObject(), token).getBoolean("ok")) }
-        catch (error: ApiFailure) { if (error.status != 401) throw error } // Already revoked / lost successful response.
+        try {
+            check(request("/api/v1/device/unpair", JSONObject(), token).getBoolean("ok"))
+        } catch (error: ApiFailure) {
+            if (error.status != 401) throw error
+        } // Already revoked / lost successful response.
     }
-    fun uploadCall(body: JSONObject, token: String) = request("/api/v1/device/calls",body,token)
-    fun callStatus(body: JSONObject, token: String) { check(request("/api/v1/device/calls/status",body,token).getBoolean("ok")) }
+    fun uploadCall(body: JSONObject, token: String) = request("/api/v1/device/calls", body, token)
+    fun callStatus(body: JSONObject, token: String) {
+        check(request("/api/v1/device/calls/status", body, token).getBoolean("ok"))
+    }
     fun upload(body: JSONObject, token: String): JSONObject = request("/api/v1/device/messages", body, token)
 }

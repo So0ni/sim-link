@@ -130,3 +130,9 @@ adb -s DEVICE_SERIAL logcat -v time -s SIMLinkSync:I '*:S'
 无网络的 Job 105 负责采集，系统 IDLE 广播触发延后/有限重查；现有启动、同步与心跳唤醒也补查。短信与来电共用任务 103（诊断阶段改为 INCOMING_SCHEDULE_REJECTED / INCOMING_EXPEDITED_REJECTED），队列与业务结构独立。来电权限/旧服务端接口故障不阻塞短信；UI 展示最近检查和待上传状态。构建命令不变。详见 [设计](../../docs/CALLS.md)、[模拟器验收及真机缺口](../../docs/CALLS-ACCEPTANCE.md)。
 
 0.5.0-calls/code14 已覆盖安装至 Android 16 真机；安装成功不代表来电权限或自然后台采集已通过。模拟器证据、发布检查与真机缺口统一记录在上述验收文档中。
+
+## 0.7.0（code 17）
+
+沿用应用 ID、数据库 v8、Keystore 与配对身份。覆盖安装必须使用原签名。页面由 GatewayViewModel 和 GatewayReader 提供状态，前台检查仍复用原有同步执行器。SIM 清单、确认号码和来电状态的请求类由[契约工具](../../packages/contracts/README.md)生成。普通 Android 构建无需 Node.js。
+
+在本目录用 `./gradlew ktlintCheck` 检查 Kotlin 源码，用 `./gradlew ktlintFormat` 格式化。工具独立于 APK，生成文件由仓库契约检查覆盖。

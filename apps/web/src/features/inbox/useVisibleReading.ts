@@ -21,17 +21,21 @@ export function useVisibleReading(
     const inspect = () => {
       if (document.visibilityState !== "visible" || busy) return;
       const bounds = element.getBoundingClientRect();
-      const visible = messages.filter(m => {
+      const visible = messages.filter((m) => {
         const node = element.querySelector(`[data-sequence="${m.sequence}"]`);
         if (!node) return false;
         const rect = node.getBoundingClientRect();
-        return rect.width > 0 && rect.bottom > Math.max(bounds.top, 0) && rect.top < Math.min(bounds.bottom, window.innerHeight);
+        return (
+          rect.width > 0 &&
+          rect.bottom > Math.max(bounds.top, 0) &&
+          rect.top < Math.min(bounds.bottom, window.innerHeight)
+        );
       });
       const unread = visit.current.collect(visible, document.visibilityState === "visible", busy);
       if (unread.length) void mark(unread, true);
     };
     const observer = new IntersectionObserver(inspect, { root: element });
-    element.querySelectorAll("[data-sequence]").forEach(node => observer.observe(node));
+    element.querySelectorAll("[data-sequence]").forEach((node) => observer.observe(node));
     document.addEventListener("visibilitychange", inspect);
     const frame = requestAnimationFrame(inspect);
     return () => {
@@ -40,5 +44,10 @@ export function useVisibleReading(
       document.removeEventListener("visibilitychange", inspect);
     };
   }, [selected, messages, busy, mark]);
-  return { root, suppress: () => { visit.current.suppress(); } };
+  return {
+    root,
+    suppress: () => {
+      visit.current.suppress();
+    },
+  };
 }

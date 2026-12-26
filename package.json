@@ -1,0 +1,22 @@
+{
+  "name": "simlink-workspace",
+  "version": "0.7.0",
+  "private": true,
+  "scripts": {
+    "lint": "eslint apps/web/src services/api/src scripts/contracts",
+    "format": "prettier --write apps/web/src services/api/src scripts/contracts",
+    "format:check": "prettier --check apps/web/src services/api/src scripts/contracts",
+    "contracts": "node scripts/contracts/generate.mjs",
+    "contracts:check": "node scripts/contracts/generate.mjs --check && node --test --test-isolation=none scripts/contracts/contract.test.mjs",
+    "check": "npm run contracts:check && npm run lint && npm run format:check && npm --prefix services/api test && npm --prefix apps/web run typecheck && npm --prefix apps/web test && npm --prefix apps/web run build && npm --prefix apps/web run test:sites"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@typescript-eslint/parser": "8.77.0",
+    "ajv": "8.20.0",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
+  }
+}

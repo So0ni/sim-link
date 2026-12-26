@@ -112,3 +112,41 @@ test('preview preferences route requires auth, CSRF, ownership and valid length'
  assert.equal((await app.inject({method:'PATCH',url,headers,payload})).statusCode,200);
  assert.equal((await app.inject({url:'/api/v1/push',headers})).json().subscriptions[0].previewLength,50);
 });
+
+test('notification cleanup checks persisted reads and views for the subscribing session only', async t => {
+  const origin = 'https://sim.test';
+  const app = createApp({origin,pushSender:async()=>{}});
+  t.after(()=>app.close());
+  await initializeAdmin(app.store,'fictional-password');
+  async function login() {
+    const response = await app.inject({method:'POST',url:'/api/v1/auth/login',headers:{origin},payload:{password:'fictional-password'}});
+    return {cookie:response.headers['set-cookie'].split(';')[0],origin,'x-csrf-token':response.json().csrfToken};
+  }
+  const headers=await login();
+  const other=await login();
+  const post=(url,payload,h=headers)=>app.inject({method:'POST',url,headers:h,payload});
+  await post('/api/v1/push/subscriptions',subscription());
+  const invitation=(await post('/api/v1/pairings')).json();
+  const phone=(await post('/api/v1/device/pair',{pairingToken:invitation.pairingToken,name:'Test',apiVersion:1},{})).json();
+  const auth={authorization:`Bearer ${phone.deviceToken}`};
+  for (const eventId of ['first','second']) {
+    const response=await post('/api/v1/device/messages',{eventId, sender:'Test',body:'Fictional',receivedAt:Date.now(),subscriptionId:null},auth);
+    assert.equal(response.statusCode,200);
+  }
+  const call=await post('/api/v1/device/calls',{eventId:'call',number:null,outcome:'missed',startedAt:Date.now(),durationSeconds:0,simKey:null},auth);
+  assert.equal(call.statusCode,200);
+  const tags=['message:1','message:2','call:1','message:999'];
+  const query=(h=headers,keys=tags)=>post('/api/v1/push/notifications/status',{tags:keys},h);
+  assert.equal((await query({origin})).statusCode,401);
+  assert.equal((await query({...headers,'x-csrf-token':'bad'})).statusCode,403);
+  for(const invalid of [['test:1'],['message:1','message:1'],['call:0'],['message:1?']])
+    assert.equal((await query(headers,invalid)).statusCode,400);
+  assert.deepEqual((await query()).json(),{dismiss:[]});
+  const read=await app.inject({method:'PATCH',url:'/api/v1/messages/reading',headers:other,payload:{isRead:true,messages:[{sequence:1,readVersion:0}]}});
+  assert.equal(read.statusCode,200);
+  assert.deepEqual((await query()).json(),{dismiss:['message:1']});
+  await post('/api/v1/calls/1/view',undefined,other);
+  assert.deepEqual((await query()).json(),{dismiss:['message:1','call:1']});
+  assert.deepEqual((await query(other)).json(),{dismiss:[]});
+  assert.equal((await app.inject({url:'/api/v1/messages/summary',headers})).json().unreadCount,1);
+});

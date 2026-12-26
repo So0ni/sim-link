@@ -15,15 +15,16 @@
 3. 按实际改动运行相关模块检查：
 
 ```sh
+# Node.js 24，在仓库根目录执行
+npm ci
 npm --prefix services/api ci
-npm --prefix services/api test
 npm --prefix apps/web ci
-npm --prefix apps/web run typecheck
-npm --prefix apps/web test
-npm --prefix apps/web run test:sites
-npm --prefix apps/web run build
+# 修改接口时先运行 npm run contracts 并提交生成结果
+npm run check
+# Docker 可用时验证容器重建及持久化
+npm --prefix services/api run test:compose
 # Android 需先按模块 README 配好 JDK 与 SDK
-apps/android/gradlew -p apps/android :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+apps/android/gradlew -p apps/android ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
 python3 scripts/check-public-repo.py
 ```
 

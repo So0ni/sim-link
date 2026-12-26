@@ -5,8 +5,7 @@ process.umask(0o077);
 let input = "";
 for await (const chunk of process.stdin) {
   input += chunk;
-  if (Buffer.byteLength(input) > 4096)
-    throw new Error("Password input too long");
+  if (Buffer.byteLength(input) > 4096) throw new Error("Password input too long");
 }
 const db = openStore(process.env.DATABASE_PATH ?? "./data/simlink.sqlite");
 try {

@@ -1,28 +1,120 @@
-.calls-page .muted { font-size: 13px; }
-.call-row { display: flex; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--borderSubtle); }
-.call-row:hover { background: var(--surfaceSubtle); }
-.call-row[aria-current] { background: var(--surfaceSelected); }
-.call-outcome-icon { display: grid; place-items: center; flex: 0 0 36px; height: 36px; border-radius: 50%; }
-.call-outcome-icon.is-incoming { color: var(--successText); background: var(--successSurface); }
-.call-outcome-icon.is-missed { color: var(--dangerText); background: var(--dangerSurface); }
-.call-outcome-icon.is-rejected { color: var(--warningText); background: var(--warningSurface); }
-.call-outcome-icon.is-blocked { color: var(--textSecondary); background: var(--surfaceSubtle); }
-.call-row .missed { color: var(--dangerText); }
-.more-calls { width: 100%; min-height: 56px; }
-.calls-page .call-detail { padding: max(16px, env(safe-area-inset-top)) 20px 32px; overflow: auto; overflow-wrap: anywhere; }
-.call-detail .back-link { align-self: start; margin-left: -8px; }
-.call-record { width: min(100%, 480px); margin: auto; text-align: center; padding-block: 24px; }
-.call-record .call-outcome-icon { width: 64px; height: 64px; margin: 0 auto 16px; }
-.call-record svg { width: 20px; }
-.call-record .call-outcome-icon svg { width: 32px; height: 32px; }
-.call-record h2 { font-size: 24px; user-select: text; margin-bottom: 8px; }
-.call-record dl { display: grid; grid-template-columns: auto 1fr; gap: 16px; margin: 28px 0; padding: 20px; border-radius: 16px; background: var(--surfaceSubtle); font-size: 14px; }
-.call-record dt { color: var(--textSecondary); text-align: left; }
-.call-record dd { margin: 0; text-align: right; }
-.call-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
-.call-actions a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; }
-.call-actions .copy-feedback { order: 1; flex-basis: 100%; }
+.calls-page .muted {
+  font-size: 13px;
+}
+.call-row {
+  display: flex;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--borderSubtle);
+}
+.call-row:hover {
+  background: var(--surfaceSubtle);
+}
+.call-row[aria-current] {
+  background: var(--surfaceSelected);
+}
+.call-outcome-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.call-outcome-icon.is-incoming {
+  color: var(--successText);
+  background: var(--successSurface);
+}
+.call-outcome-icon.is-missed {
+  color: var(--dangerText);
+  background: var(--dangerSurface);
+}
+.call-outcome-icon.is-rejected {
+  color: var(--warningText);
+  background: var(--warningSurface);
+}
+.call-outcome-icon.is-blocked {
+  color: var(--textSecondary);
+  background: var(--surfaceSubtle);
+}
+.call-row .missed {
+  color: var(--dangerText);
+}
+.more-calls {
+  width: 100%;
+  min-height: 56px;
+}
+.calls-page .call-detail {
+  padding: max(16px, env(safe-area-inset-top)) 20px 32px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.call-detail .back-link {
+  align-self: start;
+  margin-left: -8px;
+}
+.call-record {
+  width: min(100%, 480px);
+  margin: auto;
+  text-align: center;
+  padding-block: 24px;
+}
+.call-record .call-outcome-icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 16px;
+}
+.call-record svg {
+  width: 20px;
+}
+.call-record .call-outcome-icon svg {
+  width: 32px;
+  height: 32px;
+}
+.call-record h2 {
+  font-size: 24px;
+  user-select: text;
+  margin-bottom: 8px;
+}
+.call-record dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+  margin: 28px 0;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--surfaceSubtle);
+  font-size: 14px;
+}
+.call-record dt {
+  color: var(--textSecondary);
+  text-align: left;
+}
+.call-record dd {
+  margin: 0;
+  text-align: right;
+}
+.call-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.call-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+}
+.call-actions .copy-feedback {
+  order: 1;
+  flex-basis: 100%;
+}
 @media (max-width: 479px) {
-  .call-actions > :is(a,button) { width: 100%; }
-  .call-record dl { padding: 16px; }
+  .call-actions > :is(a, button) {
+    width: 100%;
+  }
+  .call-record dl {
+    padding: 16px;
+  }
 }

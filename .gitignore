@@ -32,3 +32,6 @@ Thumbs.db
 *.keystore
 *.pem
 *.key
+
+# Root development tooling
+/node_modules/

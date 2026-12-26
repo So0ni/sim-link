@@ -4,36 +4,51 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.telephony.SubscriptionManager
+import dev.simlink.gateway.contract.SimInput
 import dev.simlink.gateway.platform.GatewayDatabase
+import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.UUID
 
 data class SimSnapshot(val status: String, val sims: List<SimMapping>) {
-    fun json() = JSONObject().put("status", status).put("sims", JSONArray().apply {
-        sims.forEach { sim -> put(JSONObject().put("key", sim.key)
-            .put("subscriptionId", sim.observation.subscriptionId).put("slotIndex", sim.observation.slotIndex)
-            .put("carrier", sim.observation.carrier)) }
-    })
+    fun json() = JSONObject().put("status", status).put(
+        "sims",
+        JSONArray().apply {
+            sims.forEach { sim ->
+                val observation = sim.observation
+                put(SimInput(sim.key, observation.subscriptionId, observation.slotIndex, observation.carrier).json())
+            }
+        }
+    )
 }
 
 class SimInventory(private val context: Context) {
     fun refresh(): SimSnapshot = synchronized(lock) {
-        if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED)
+        if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
             return SimSnapshot("permission_required", emptyList())
+        }
         val observed = try {
             val subscriptions = context.getSystemService(SubscriptionManager::class.java).activeSubscriptionInfoList
                 ?: return SimSnapshot("unavailable", emptyList())
-            if (subscriptions.any { it.subscriptionId < 0 || it.simSlotIndex < 0 })
+            if (subscriptions.any { it.subscriptionId < 0 || it.simSlotIndex < 0 }) {
                 return SimSnapshot("unavailable", emptyList())
-            if (subscriptions.distinctBy { it.subscriptionId }.size != subscriptions.size ||
-                subscriptions.distinctBy { it.simSlotIndex }.size != subscriptions.size)
-                return SimSnapshot("unavailable", emptyList())
-            subscriptions.map {
-                SimObservation(it.subscriptionId, it.simSlotIndex, it.carrierName?.toString().orEmpty().take(80),
-                    it.carrierId.takeIf { id -> id >= 0 })
             }
-        } catch (_: Exception) { return SimSnapshot("unavailable", emptyList()) }
+            if (subscriptions.distinctBy { it.subscriptionId }.size != subscriptions.size ||
+                subscriptions.distinctBy { it.simSlotIndex }.size != subscriptions.size
+            ) {
+                return SimSnapshot("unavailable", emptyList())
+            }
+            subscriptions.map {
+                SimObservation(
+                    it.subscriptionId,
+                    it.simSlotIndex,
+                    it.carrierName?.toString().orEmpty().take(80),
+                    it.carrierId.takeIf { id -> id >= 0 }
+                )
+            }
+        } catch (_: Exception) {
+            return SimSnapshot("unavailable", emptyList())
+        }
         val db = GatewayDatabase.get(context).writableDatabase
         db.beginTransaction()
         try {
@@ -42,12 +57,17 @@ class SimInventory(private val context: Context) {
                 null
             ).use { c ->
                 buildList {
-                    while (c.moveToNext()) add(SimMapping(
-                        c.getString(0),
-                        SimObservation(c.getInt(1), c.getInt(2), c.getString(3), if (c.isNull(4)) null else c.getInt(4)),
-                        if (c.isNull(5)) null else c.getLong(5),
-                        c.getString(6), c.getLong(7)
-                    ))
+                    while (c.moveToNext()) {
+                        add(
+                            SimMapping(
+                                c.getString(0),
+                                SimObservation(c.getInt(1), c.getInt(2), c.getString(3), if (c.isNull(4)) null else c.getInt(4)),
+                                if (c.isNull(5)) null else c.getLong(5),
+                                c.getString(6),
+                                c.getLong(7)
+                            )
+                        )
+                    }
                 }
             }
             val rows = reconcileSims(previous, observed, System.currentTimeMillis()) { UUID.randomUUID().toString() }
@@ -63,8 +83,11 @@ class SimInventory(private val context: Context) {
             }
             db.setTransactionSuccessful()
             SimSnapshot("available", rows.filter { it.missingSince == null })
-        } finally { db.endTransaction() }
+        } finally {
+            db.endTransaction()
+        }
     }
+
     /** Use server time, never the handset clock. A stale ACK cannot clear a newer interruption. */
     fun confirmRecovery(snapshot: SimSnapshot, serverTime: Long) = synchronized(lock) {
         require(serverTime > 0)
@@ -76,5 +99,7 @@ class SimInventory(private val context: Context) {
             )
         }
     }
-    companion object { private val lock = Any() }
+    companion object {
+        private val lock = Any()
+    }
 }

@@ -1,29 +1,87 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { errorText, type ApiClient } from '../../shared/api/client.ts';
-import { ForegroundPoller } from '../../shared/api/polling.ts';
-import { listDevices, type Device } from '../devices/api.ts';
-import type { Sim } from '../sims/api.ts';
-import type { Command } from './model.ts';
-export function useSendData(api:ApiClient,visible:boolean) {
-  const cached=api.views.get<{devices:Device[];commands:Command[]}>('send');
-  const [devices,setDevices]=useState(cached?.devices??[]),[commands,setCommands]=useState(cached?.commands??[]),[error,setError]=useState('');
-  const pending=useRef<Promise<boolean>|null>(null),controller=useRef<AbortController|null>(null);
-  const save=useCallback((devices:Device[],commands:Command[])=>{
-    const sims=api.views.get<{sims:Sim[]}>('inbox')?.sims??api.views.get<{sims:Sim[]}>('send')?.sims??[];
-    api.views.set('send',{sims,devices,commands});
-  },[api]);
-  const refresh=useCallback(()=>{
-    if(pending.current)return pending.current;
-    const abort=new AbortController();controller.current=abort;
-    const task=(async()=>{try{
-      const [d,c]=await Promise.all([listDevices(api,abort.signal),api.request<{commands:Command[]}>('/commands',{signal:abort.signal})]);
-      if(!abort.signal.aborted){setDevices(d.devices);setCommands(c.commands);save(d.devices,c.commands);setError('');return true;}return false;
-    }catch(e){if(!abort.signal.aborted)setError(errorText(e));return false;}})();
-    pending.current=task;void task.finally(()=>{if(pending.current===task)pending.current=null;});return task;
-  },[api,save]);
-  useEffect(()=>{if(!visible)return;const poller=new ForegroundPoller(refresh,()=>document.visibilityState==='visible'&&navigator.onLine);poller.start();
-    document.addEventListener('visibilitychange',poller.wake);window.addEventListener('online',poller.wake);
-    return()=>{poller.stop();controller.current?.abort();pending.current=null;document.removeEventListener('visibilitychange',poller.wake);window.removeEventListener('online',poller.wake);};
-  },[visible,refresh]);
-  return {devices,commands,error,refresh,accept:(command:Command)=>setCommands(old=>{const next=[command,...old.filter(c=>c.id!==command.id)];save(devices,next);return next;})};
+import { useCallback, useEffect, useState } from "react";
+import { errorText, type ApiClient } from "../../shared/api/client.ts";
+import { useForegroundRefresh } from "../../shared/api/useForegroundRefresh.ts";
+import { listDevices, type Device } from "../devices/api.ts";
+import { listSims, type Sim } from "../sims/api.ts";
+import { listCommands } from "./api.ts";
+import type { Command } from "./model.ts";
+
+type SendView = { devices: Device[]; sims: Sim[]; commands: Command[] };
+export type SendData = ReturnType<typeof useSendData>;
+
+export function useSendData(api: ApiClient, visible: boolean) {
+  const [cached] = useState(() => api.views.get<SendView>("send"));
+  const [data, setData] = useState(() => ({
+    devices: cached?.devices ?? [],
+    commands: cached?.commands ?? [],
+  }));
+  const [sims, setSims] = useState(
+    () => api.views.get<{ sims: Sim[] }>("inbox")?.sims ?? cached?.sims ?? [],
+  );
+  const [loaded, setLoaded] = useState(!!cached);
+  const [error, setError] = useState("");
+  const [inventoryError, setInventoryError] = useState("");
+
+  // Inventory stays available even when an old server cannot serve remote commands.
+  const inventory = useForegroundRefresh(
+    visible,
+    useCallback(
+      async (signal: AbortSignal) => {
+        try {
+          const result = await listSims(api, signal);
+          if (signal.aborted) return false;
+          setSims(result.sims);
+          setInventoryError("");
+          return true;
+        } catch (e) {
+          if (!signal.aborted) setInventoryError(errorText(e));
+          return false;
+        }
+      },
+      [api],
+    ),
+  );
+  const outgoing = useForegroundRefresh(
+    visible,
+    useCallback(
+      async (signal: AbortSignal) => {
+        try {
+          const [devices, commands] = await Promise.all([
+            listDevices(api, signal),
+            listCommands(api, signal),
+          ]);
+          if (signal.aborted) return false;
+          setData({ devices: devices.devices, commands: commands.commands });
+          setLoaded(true);
+          setError("");
+          return true;
+        } catch (e) {
+          if (!signal.aborted) setError(errorText(e));
+          return false;
+        }
+      },
+      [api],
+    ),
+  );
+  useEffect(() => {
+    if (loaded) api.views.set("send", { ...data, sims });
+  }, [api, loaded, data, sims]);
+  function accept(command: Command) {
+    // An older in-flight list must not remove a newly acknowledged command.
+    outgoing.cancel();
+    setData((old) => ({
+      ...old,
+      commands: [command, ...old.commands.filter((c) => c.id !== command.id)].slice(0, 200),
+    }));
+  }
+  return {
+    ...data,
+    sims,
+    loaded,
+    error,
+    inventoryError,
+    accept,
+    refresh: outgoing.refresh,
+    refreshInventory: inventory.refresh,
+  };
 }

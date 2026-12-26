@@ -13,10 +13,12 @@ class SyncPolicyTest {
             assertThrows(Exception::class.java) { serverOrigin(value) }
         }
     }
+
     @Test fun httpRequiresExplicitOptIn() {
         assertEquals("http://192.168.1.10:8787", serverOrigin("http://192.168.1.10:8787/", true))
         assertThrows(Exception::class.java) { serverOrigin("http://192.168.1.10:8787") }
     }
+
     @Test fun credentialAndEventFailuresDoNotEnterBlindRetry() {
         assertEquals(UploadAction.PAUSE_CONNECTION, uploadAction(401))
         assertEquals(UploadAction.PAUSE_CONNECTION, uploadAction(403))
@@ -26,6 +28,7 @@ class SyncPolicyTest {
         assertEquals(UploadAction.RETRY, uploadAction(429))
         assertEquals(UploadAction.RETRY, uploadAction(503))
     }
+
     @Test fun onlyMatchingPersistedAckMarksSynced() {
         assertTrue(matchesAck("a", "a", 1, 123))
         assertFalse(matchesAck("a", "b", 1, 123))

@@ -1,0 +1,215 @@
+/* Settings, pairing and composition */
+.live-page :is(.live-card, .device-card) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: var(--background);
+}
+.live-card > *,
+.settings-grid > *,
+.live-form > *,
+.send-content > * {
+  min-width: 0;
+}
+.live-page :is(.live-card, .live-form) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.live-page .live-form {
+  gap: 10px;
+}
+.settings-grid {
+  display: grid;
+  max-width: 1000px;
+  gap: 20px;
+  margin-top: 24px;
+  align-items: start;
+}
+.settings-grid .live-card {
+  margin: 0;
+  max-width: none;
+  gap: 12px;
+}
+.settings-grid h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.settings-grid h2 svg,
+.settings-grid summary {
+  color: var(--primary);
+}
+.settings-grid summary {
+  font-size: 14px;
+}
+.settings-grid .logout-button {
+  color: var(--dangerText);
+}
+.settings-grid .live-section-heading {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--borderSubtle);
+}
+.settings-grid .session-current,
+.device-presence {
+  padding: 2px 8px;
+  background: var(--surfaceSelected);
+  border-radius: 8px;
+}
+.device-presence {
+  background: var(--surfaceSubtle);
+  font-size: 13px;
+}
+.device-presence.is-online {
+  background: var(--successSurface);
+}
+.device-start {
+  background: var(--surfaceSelected);
+  padding: 24px;
+  border-radius: 16px;
+}
+.device-start h3 {
+  font-size: 18px;
+  line-height: 1.5;
+}
+.device-start p {
+  margin: 8px 0 16px;
+  font-size: 14px;
+  color: var(--textSecondary);
+}
+.live-shell .device-add > summary {
+  color: var(--primary);
+}
+.live-shell .device-add .live-form {
+  margin-top: 20px;
+}
+.live-shell .device-add .pairing-qr {
+  margin-inline: auto;
+}
+.live-shell .device-add textarea {
+  min-height: 100px;
+}
+.live-shell .device-card .live-form {
+  background: var(--surfaceSubtle);
+  padding: 16px;
+  border-radius: 12px;
+}
+.live-shell
+  :is(.device-management dl, .device-identity p, .sim-identity p, .device-sims-label, .sim-slot) {
+  font-size: 13px;
+}
+.live-shell .send-condition {
+  background: var(--surfaceSubtle);
+  color: var(--textSecondary);
+  border-radius: 10px;
+  padding: 12px;
+}
+.send-condition a {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.live-shell .send-page label {
+  font-weight: 600;
+}
+.live-shell .send-page :is(input, select, textarea) {
+  font-weight: 400;
+  border-radius: 12px;
+  max-width: 100%;
+}
+.live-shell .send-page .back-link {
+  padding-inline: 8px;
+}
+.live-shell .send-page .command-card {
+  gap: 8px;
+}
+.live-shell .send-page .command-card details {
+  margin: 0;
+}
+@media (min-width: 1120px) {
+  .settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .send-page .send-content {
+    max-width: 1120px;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px 32px;
+  }
+  .send-content > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .send-content .send-history {
+    grid-area: 2 / 2;
+  }
+  .send-content > .live-card {
+    align-self: start;
+  }
+}
+@media (max-width: 799px) {
+  .live-shell .list-top,
+  .live-page {
+    padding-top: max(14px, env(safe-area-inset-top));
+  }
+  .live-page {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  .live-shell .live-card {
+    padding: 16px;
+  }
+  .live-shell .detail-header .avatar {
+    display: none;
+  }
+  .live-shell .back {
+    min-width: 48px;
+    padding: 12px;
+  }
+  .live-shell .bottom-nav {
+    z-index: 3;
+  }
+  .live-shell .bottom-nav a.active {
+    background: var(--surfaceSelected);
+    border-radius: 16px;
+  }
+  .live-shell .message-scroll {
+    padding-inline: 16px;
+  }
+  .live-shell .detail-header {
+    min-height: 72px;
+  }
+  .live-shell .detail-header h2 {
+    font-size: 18px;
+  }
+  .live-shell .detail-header p {
+    margin-top: 0;
+  }
+  .live-shell .list-search {
+    margin-top: 12px;
+  }
+  .live-shell .detail-header > div {
+    overflow-wrap: anywhere;
+  }
+  .live-shell .desktop-close {
+    display: none;
+  }
+  .live-shell .send-page .send-content > .live-card {
+    gap: 12px;
+  }
+  .live-shell .send-page textarea {
+    min-height: 128px;
+  }
+  .live-shell .send-page .send-actions {
+    gap: 10px;
+    padding-top: 12px;
+  }
+}
+@media (max-height: 500px) {
+  .live-shell .detail-header {
+    min-height: 56px;
+    padding-block: 4px;
+  }
+  .live-shell .detail-header :is(h2, p) {
+    -webkit-line-clamp: 1;
+  }
+  .live-shell .conversation-composer {
+    max-height: 45%;
+    overflow-y: auto;
+    padding-block: 6px;
+  }
+}

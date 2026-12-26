@@ -19,17 +19,16 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: |
+            package-lock.json
             services/api/package-lock.json
             apps/web/package-lock.json
       - run: python3 scripts/check-public-repo.py
       - run: npm ci
         working-directory: services/api
-      - run: npm test
-        working-directory: services/api
+      - run: npm ci
       - run: npm ci
         working-directory: apps/web
-      - run: npm run typecheck && npm test && npm run build && npm run test:sites
-        working-directory: apps/web
+      - run: npm run check
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -46,7 +45,7 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'
       - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
-      - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease --no-daemon
+      - run: ./gradlew ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease --no-daemon
         working-directory: apps/android
   docker:
     runs-on: ubuntu-24.04

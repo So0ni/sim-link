@@ -8,7 +8,12 @@ import org.junit.Test
 class IncomingSyncDispatchTest {
     @Test fun quotaRejectionFallsBackAndReportsTotalFailure() {
         var ordinary = 0
-        assertTrue(scheduleIncomingWithFallback({ false }, { ordinary++; true }))
+        assertTrue(
+            scheduleIncomingWithFallback({ false }, {
+                ordinary++
+                true
+            })
+        )
         assertEquals(1, ordinary)
         assertFalse(scheduleIncomingWithFallback({ false }, { false }))
         assertTrue(scheduleIncomingWithFallback({ true }, { error("Unneeded fallback") }))
@@ -32,7 +37,12 @@ class IncomingSyncDispatchTest {
         dispatch.started()
         dispatch.finished(true) { assertTrue(it) }
         var scheduled = false
-        assertTrue(dispatch.request { scheduled = true; true })
+        assertTrue(
+            dispatch.request {
+                scheduled = true
+                true
+            }
+        )
         assertTrue(scheduled)
     }
 

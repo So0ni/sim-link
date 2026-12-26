@@ -217,3 +217,23 @@ SQLite v10仅为push_jobs增加三个可空阶段时间字段，保留短信、V
 - `GET /api/v1/calls/status`：`{devices:[{deviceId,name,enabled,permission,checkedAt,pending,reportedAt}]}`；enabled/permission 为 0/1，未上报字段为 null。
 
 网络错误保留队列；400/409 阻塞单条，401/403 停止连接，旧服务端 404 保留来电队列但不影响短信。来电权限拒绝仅禁用系统记录读取。历史来电在设备撤销后保留，凭证立即失效。通知、查看状态、系统通话结果、设备心跳互不推断。详情见 [来电设计](CALLS.md)。
+
+## 0.7.0 通知核对
+
+`POST /api/v1/push/notifications/status` 需要当前网页会话、同源 Origin 和 CSRF。发现文档声明能力 `push.notifications.status.v1`。该查询不会标记已读或改变推送任务。
+
+请求示例
+
+```json
+{"tags":["message:15","call:8"]}
+```
+
+响应示例
+
+```json
+{"dismiss":["message:15"]}
+```
+
+每批 1 至 100 个不同的标识，类型为 message 或 call，后接冒号和不含前导零的正整数序号。只返回当前会话订阅曾入队、仍有任务记录、且对应短信已读或来电已查看的标识。忽略未知序号、其他会话的任务及未读事件。无效输入返回 400，缺少登录返回 401，同源或 CSRF 校验失败返回 403。旧服务端返回 404 时本地已读清理仍可工作。
+
+机器可读规范和生成方式见 [契约目录](../packages/contracts/README.md)。

@@ -1,0 +1,91 @@
+.sim-filters {
+  display: flex;
+  align-items: stretch;
+  margin-top: 8px;
+  border-bottom: 1px solid var(--borderSubtle);
+}
+.sim-filters .sim-tabs.live-tabs {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+}
+.sim-other {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--textSecondary);
+  min-height: 48px;
+  padding-inline: 8px;
+  font-size: 14px;
+}
+.sim-other svg {
+  flex: none;
+}
+.sim-other.selected {
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: inset 0 -3px var(--primary);
+}
+.sim-selection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 0 8px;
+  min-height: 48px;
+  font-size: 14px;
+  color: var(--primary);
+}
+.sim-selection span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sim-selection svg {
+  flex: none;
+}
+.sim-other select {
+  cursor: pointer;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.sim-other:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.sim-other:hover {
+  color: var(--primary);
+}
+.history-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 10px 8px;
+}
+.history-link select {
+  min-width: 0;
+  flex: 1;
+  min-height: 48px;
+  padding: 8px;
+  font: inherit;
+  color: var(--textPrimary);
+  border: 1px solid var(--borderControl);
+  background: var(--background);
+  border-radius: 10px;
+}
+.history-link button {
+  min-height: 48px;
+  padding-inline: 10px;
+  font-size: 14px;
+  color: var(--primary);
+  background: var(--surfaceSelected);
+}
+.history-link button:disabled {
+  color: var(--textSecondary);
+  background: var(--surfaceSubtle);
+}

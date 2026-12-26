@@ -1,16 +1,15 @@
 package dev.simlink.gateway.telephony
 
-import dev.simlink.gateway.data.LocalIo
-import dev.simlink.gateway.data.MessageStore
-
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import android.telephony.SubscriptionManager
-import java.security.MessageDigest
-import dev.simlink.gateway.sync.SyncScheduler
+import dev.simlink.gateway.data.LocalIo
+import dev.simlink.gateway.data.MessageStore
 import dev.simlink.gateway.sync.SyncDiagnostics
+import dev.simlink.gateway.sync.SyncScheduler
+import java.security.MessageDigest
 
 open class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -37,7 +36,9 @@ open class SmsReceiver : BroadcastReceiver() {
                 SyncDiagnostics.record(SyncDiagnostics.Phase.SMS_STORED)
                 runCatching { SyncScheduler.scheduleSms(context) }
                     .onFailure { SyncDiagnostics.record(SyncDiagnostics.Phase.SMS_SCHEDULE_REJECTED) }
-            } finally { pending.finish() }
+            } finally {
+                pending.finish()
+            }
         }
     }
 }
@@ -50,8 +51,12 @@ open class SentReceiver : BroadcastReceiver() {
         val result = resultCode
         val pending = goAsync()
         LocalIo.executor.execute {
-            try { MessageStore.get(context).result(id, index, result); SyncScheduler.schedule(context) }
-            finally { pending.finish() }
+            try {
+                MessageStore.get(context).result(id, index, result)
+                SyncScheduler.schedule(context)
+            } finally {
+                pending.finish()
+            }
         }
     }
 }

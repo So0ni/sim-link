@@ -1,0 +1,332 @@
+@media (min-width: 800px) and (max-width: 1099px) {
+  .sidebar {
+    width: 72px;
+    padding: 24px 8px;
+  }
+  .sidebar > .wordmark {
+    font-size: 13px;
+    padding: 0;
+    margin-bottom: 30px;
+    text-align: center;
+  }
+  .sidebar nav a {
+    padding: 14px;
+    justify-content: center;
+  }
+  .sidebar nav span,
+  .host,
+  .demo-trigger span {
+    display: none;
+  }
+  .demo-trigger {
+    padding: 12px;
+    align-self: center;
+  }
+  .inbox-layout {
+    grid-template-columns: 360px minmax(0, 1fr);
+  }
+  .detail-header,
+  .message-scroll {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .reply-form {
+    padding: 16px 20px;
+  }
+  .reply-form label span {
+    display: none;
+  }
+}
+@media (max-width: 799px) {
+  .app-shell {
+    height: 100dvh;
+    min-height: 0;
+    display: block;
+  }
+  .sidebar {
+    display: none;
+  }
+  .main {
+    height: 100%;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+  .inbox-layout {
+    display: block;
+  }
+  .inbox-list {
+    height: 100%;
+    border: 0;
+  }
+  .list-top {
+    padding: 18px 20px 0;
+  }
+  .mobile-brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--textSecondary);
+    font-size: 16px;
+    margin-bottom: 12px;
+    min-height: 24px;
+  }
+  .mobile-brand button {
+    min-height: 28px;
+    padding: 2px 0 2px 14px;
+    color: var(--textMuted);
+  }
+  .title-row h1 {
+    font-size: 30px;
+    line-height: 40px;
+  }
+  .sim-tabs {
+    margin-top: 18px;
+    min-height: 72px;
+  }
+  .sim-tabs button {
+    font-size: 16px;
+    padding-bottom: 12px;
+  }
+  .sim-tabs small {
+    font-size: 12px;
+  }
+  .list-context {
+    font-size: 14px;
+    margin: 16px 0;
+  }
+  .read-filter {
+    margin-bottom: 8px;
+  }
+  .read-filter button {
+    min-height: 38px;
+  }
+  .conversation-row {
+    padding: 0 20px 16px;
+  }
+  .row-open {
+    padding-top: 18px;
+    gap: 12px;
+  }
+  .row-content p {
+    font-size: 14px;
+  }
+  .row-heading strong {
+    font-size: 16px;
+  }
+  .row-heading time {
+    font-size: 12px;
+  }
+  .row-chevron {
+    display: block;
+    position: absolute;
+    right: -3px;
+    top: 54px;
+    color: var(--textMuted);
+  }
+  .row-content {
+    padding-right: 15px;
+  }
+  .row-heading {
+    margin-right: -15px;
+  }
+  .copy-chip {
+    min-height: 38px;
+    margin-top: 10px;
+    font-size: 14px;
+  }
+  .bottom-nav {
+    /* Keep app navigation from opening iOS link previews on a long press. */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-around;
+    background: white;
+    border-top: 1px solid var(--borderSubtle);
+    padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+    min-height: 72px;
+  }
+  .bottom-nav a {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 12px;
+    color: var(--textSecondary);
+    border-radius: 8px;
+    min-height: 56px;
+  }
+  .bottom-nav a[aria-current="page"] {
+    background: white;
+    color: var(--primary);
+  }
+  .detail-pane {
+    display: none;
+  }
+  .has-detail {
+    padding-bottom: 0;
+  }
+  .has-detail .inbox-list {
+    display: none;
+  }
+  .has-detail .detail-pane {
+    display: flex;
+    height: 100%;
+  }
+  .detail-header {
+    padding: 12px 16px;
+    min-height: 86px;
+  }
+  .detail-header h2 {
+    font-size: 20px;
+    line-height: 28px;
+  }
+  .detail-header p {
+    font-size: 13px;
+  }
+  .back {
+    display: flex;
+    padding: 10px 8px 10px 0;
+    min-width: 32px;
+  }
+  .desktop-close {
+    display: none;
+  }
+  .message-scroll {
+    padding: 24px 20px;
+  }
+  .message {
+    max-width: 92%;
+  }
+  .reply-form {
+    padding: 14px 20px calc(16px + env(safe-area-inset-bottom));
+  }
+  .reply-form label {
+    font-size: 13px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .reply-form label span {
+    font-size: 12px;
+  }
+  .reply-controls {
+    gap: 10px;
+  }
+  .reply-controls textarea {
+    height: 72px;
+    min-height: 72px;
+  }
+  .reply-controls button {
+    width: 56px;
+    padding: 10px;
+  }
+  .reply-controls button span {
+    display: none;
+  }
+  .reply-controls button svg {
+    display: block;
+  }
+  .compose-form {
+    padding: 24px 20px;
+  }
+  .read-only-note {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  .simple-page {
+    padding: 22px 20px 40px;
+    height: 100%;
+    overflow: auto;
+  }
+  .simple-page .mobile-brand {
+    margin-bottom: 20px;
+  }
+  .toast {
+    bottom: calc(86px + env(safe-area-inset-bottom));
+    width: max-content;
+    max-width: calc(100% - 32px);
+    text-align: center;
+  }
+  .code-panel {
+    padding: 24px;
+  }
+  .otp-detail .metadata div {
+    flex-wrap: wrap;
+  }
+  .dialog-content {
+    padding: 24px;
+  }
+  .unknown-panel .text-button {
+    font-size: 13px;
+  }
+  .auth-screen {
+    align-items: flex-start;
+    padding-top: 64px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Preserve a comfortable touch target for compact actions. */
+.read-filter button,
+.copy-chip {
+  min-height: 44px;
+}
+.mobile-brand button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.status button {
+  min-height: 44px;
+}
+/* Keep list summaries compact; full text remains in the detail pane. */
+.row-content p {
+  -webkit-line-clamp: 1;
+}
+@media (max-width: 799px) {
+  .list-top {
+    padding-top: 14px;
+  }
+  .mobile-brand {
+    height: 24px;
+    min-height: 24px;
+    margin-bottom: 8px;
+  }
+  .sim-tabs {
+    margin-top: 14px;
+  }
+  .mobile-brand button {
+    flex-shrink: 0;
+  }
+  .row-content p {
+    padding-right: 4px;
+  }
+}
+.row-open {
+  min-height: 64px;
+}
+.copy-chip {
+  margin-top: 4px;
+}
+@media (max-width: 799px) {
+  .sim-tabs {
+    margin-top: 8px;
+    min-height: 64px;
+  }
+  .copy-chip {
+    margin-top: 4px;
+  }
+  .conversation-row {
+    padding-bottom: 12px;
+  }
+}

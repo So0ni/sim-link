@@ -10,7 +10,10 @@ class CommandExecutor(
     fun run() {
         if (!reserve()) return
         val reason = rejection()
-        if (reason != null) { reject(reason); return }
+        if (reason != null) {
+            reject(reason)
+            return
+        }
         // An exception after reservation is reconciled from durable parts, never by another send.
         send()
     }
@@ -23,5 +26,4 @@ fun executionRejection(enabled: Boolean, sameConnection: Boolean, sameSim: Boole
     else -> null
 }
 
-fun mayExecuteClaim(state: String, reportedPartCount: Int): Boolean =
-    state in setOf("claimed", "unknown") && reportedPartCount == 0
+fun mayExecuteClaim(state: String, reportedPartCount: Int): Boolean = state in setOf("claimed", "unknown") && reportedPartCount == 0

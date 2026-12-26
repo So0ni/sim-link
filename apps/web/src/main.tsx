@@ -13,6 +13,9 @@ document.documentElement.style.setProperty("--font", tokens.font.webSans);
 async function mount() {
   const pwaEnabled = import.meta.env.PROD && import.meta.env.VITE_SIMLINK_DEMO !== "1";
   if (pwaEnabled) startPwa();
+  if (import.meta.env.VITE_SIMLINK_DEMO === "1") {
+    await import("./demo/prototype.css");
+  }
   const App =
     import.meta.env.VITE_SIMLINK_DEMO === "1"
       ? (await import("./demo/DemoApp.tsx")).DemoApp

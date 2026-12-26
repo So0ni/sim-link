@@ -1,0 +1,29 @@
+.push-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.push-actions button {
+  min-height: 48px;
+}
+.push-preview {
+  display: block;
+  margin-top: 20px;
+}
+.push-preview select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--borderControl);
+  border-radius: 8px;
+  font: inherit;
+  background: var(--background);
+  color: inherit;
+}
+.push-preview .field-help {
+  display: block;
+  margin-top: 8px;
+}

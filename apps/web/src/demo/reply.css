@@ -1,0 +1,36 @@
+.reply-form {
+  padding: 16px 28px 24px;
+  border-top: 1px solid var(--borderSubtle);
+  flex-shrink: 0;
+}
+.reply-form label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--textSecondary);
+  margin-bottom: 10px;
+}
+.reply-form label span {
+  font-size: 12px;
+  color: var(--textMuted);
+}
+.reply-controls {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+.reply-controls textarea {
+  height: 80px;
+  min-height: 80px;
+  resize: vertical;
+  flex: 1;
+  min-width: 0;
+}
+.reply-controls button {
+  width: 92px;
+  flex-shrink: 0;
+}
+.reply-controls button svg {
+  display: none;
+}

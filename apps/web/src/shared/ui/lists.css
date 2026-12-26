@@ -1,0 +1,299 @@
+/* Inbox and calls share a scrollable list and a separate detail viewport. */
+.live-shell .inbox-layout {
+  min-height: 0;
+}
+.live-shell .list-top {
+  flex: none;
+  padding-bottom: 4px;
+  background: var(--background);
+  border-bottom: 1px solid var(--borderSubtle);
+}
+.live-shell .title-row {
+  min-height: 48px;
+}
+.live-shell .compose-button {
+  color: white;
+  background: var(--primary);
+  border-radius: 16px;
+}
+.live-shell .compose-button:hover,
+.reply-send:enabled:hover {
+  background: var(--primaryHover);
+}
+.list-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  border-radius: 12px;
+  background: var(--surfaceSubtle);
+  color: var(--textSecondary);
+  padding: 0 2px 0 14px;
+}
+.list-search input {
+  width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  min-height: 48px;
+  color: var(--textPrimary);
+  padding: 0;
+  appearance: none;
+}
+.list-search input::placeholder {
+  color: var(--textSecondary);
+}
+.list-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.list-search input:focus-visible {
+  outline: none;
+}
+.list-search:focus-within {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+.list-search button,
+.copy-icon {
+  min-width: 44px;
+}
+.live-tabs button:focus-visible,
+.live-shell .call-row:focus-visible,
+.live-shell .row-open:focus-visible {
+  outline-offset: -2px;
+}
+.filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: space-between;
+  padding: 8px 0 4px;
+}
+.filter-bar .reading-filter {
+  padding: 0;
+  gap: 4px;
+  font-size: 14px;
+}
+.filter-bar button {
+  font-weight: 600;
+  color: var(--textSecondary);
+}
+.filter-bar .list-context {
+  margin: 0;
+  flex-direction: column;
+  gap: 0;
+  text-align: end;
+  font-size: 13px;
+}
+.live-shell .avatar {
+  background: var(--surfaceSubtle);
+  color: var(--textSecondary);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.live-shell .is-unread .avatar,
+.live-shell .detail-header .avatar {
+  color: var(--primary);
+  background: var(--surfaceSelected);
+}
+.live-shell .selected .avatar {
+  color: var(--primary);
+  background: white;
+}
+.live-shell .conversation-row {
+  padding: 0;
+}
+.live-shell .row-open {
+  padding: 16px 20px;
+  border-radius: 0;
+}
+.live-shell .conversation-row.selected,
+.call-row[aria-current] {
+  box-shadow: inset 3px 0 var(--primary);
+}
+.live-shell .row-content {
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.live-shell .row-heading {
+  margin: 0;
+  align-items: baseline;
+  gap: 6px;
+}
+.live-shell .row-heading time {
+  font-size: 13px;
+}
+.live-shell .row-content p {
+  padding-right: 0;
+  line-height: 22px;
+}
+.live-shell .sim-tag {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  background: none;
+  padding: 0;
+  color: var(--textSecondary);
+}
+.live-shell .unread-label {
+  display: inline-block;
+  font-size: 12px;
+  line-height: 20px;
+  padding-inline: 7px;
+  background: var(--surfaceSelected);
+  border-radius: 99px;
+  vertical-align: 1px;
+}
+.live-shell .detail-pane {
+  overflow-wrap: anywhere;
+}
+.live-shell .detail-header {
+  min-height: 88px;
+  padding-block: 16px;
+}
+.live-shell .detail-header > div {
+  min-width: 0;
+}
+.live-shell .detail-header :is(h2, p) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.live-shell .detail-header h2 {
+  font-size: 20px;
+  line-height: 28px;
+}
+.live-shell .desktop-close {
+  align-self: center;
+  min-width: 44px;
+}
+.live-shell .detail-empty {
+  min-height: 0;
+  overflow-y: auto;
+  color: var(--textSecondary);
+}
+.detail-symbol {
+  margin: 0 auto 28px;
+  width: 96px;
+  height: 96px;
+  border-radius: 32px;
+  display: grid;
+  place-items: center;
+  background: var(--surfaceSelected);
+  transform: rotate(-8deg);
+}
+.detail-symbol svg {
+  margin: 0;
+  color: var(--primary);
+  transform: rotate(8deg);
+}
+.live-shell .outgoing .message-meta {
+  justify-content: end;
+}
+.live-shell .command-details summary {
+  font-size: 13px;
+  color: var(--textSecondary);
+}
+.live-shell .command-expand {
+  margin-left: 12px;
+  color: var(--primary);
+}
+.live-shell .command-details[open] {
+  padding: 8px 12px;
+  background: var(--surfaceSubtle);
+  border-radius: 12px;
+}
+.live-shell .command-details[open] summary {
+  margin-bottom: 6px;
+}
+.live-shell .command-details ol {
+  padding-left: 20px;
+}
+.live-shell .message-meta {
+  display: flex;
+  align-items: center;
+  gap: 2px 8px;
+  margin-top: 0;
+}
+.live-shell .copy-icon {
+  color: var(--textSecondary);
+}
+.live-shell .copy-icon:hover {
+  color: var(--primary);
+  background: var(--surfaceSelected);
+}
+.copy-feedback {
+  color: var(--textSecondary);
+  font-size: 13px;
+}
+.live-shell .bubble,
+.command-body {
+  user-select: text;
+}
+.live-shell .message.search-match .bubble {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.live-shell .send-history {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.live-shell .command-body {
+  padding: 12px 16px;
+  background: var(--surfaceSubtle);
+  border-radius: 12px;
+}
+.send-state[data-state="sent"] {
+  color: var(--successText);
+}
+.send-state:is([data-state="failed"], [data-state="rejected"]) {
+  color: var(--dangerText);
+}
+.send-state:is([data-state="unknown"], [data-state="partial"], [data-state="pending"]) {
+  color: var(--warningText);
+}
+.jump-latest {
+  position: relative;
+  align-self: center;
+}
+.jump-latest button {
+  position: absolute;
+  transform: translateX(-50%);
+  bottom: 8px;
+  white-space: nowrap;
+  font-size: 14px;
+  background: white;
+  color: var(--primary);
+  box-shadow: 0 2px 14px #17203322;
+  border: 1px solid var(--borderSubtle);
+  border-radius: 24px;
+}
+.live-shell .composer-help {
+  font-size: 13px;
+  line-height: 20px;
+}
+.live-shell .composer-unavailable {
+  background: var(--surfaceSubtle);
+}
+.live-shell .composer-row textarea {
+  padding-block: 11px;
+  line-height: 24px;
+}
+.live-shell .message-scroll {
+  padding-bottom: 16px;
+}
+@media (min-height: 660px) {
+  .live-shell .list-top {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .live-shell .inbox-list {
+    scroll-padding-top: 300px;
+  }
+}

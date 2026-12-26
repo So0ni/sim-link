@@ -1,0 +1,45 @@
+input:not([type="checkbox"]),
+textarea {
+  display: block;
+  border: 1px solid var(--borderControl);
+  border-radius: 12px;
+  background: white;
+  color: var(--textPrimary);
+  padding: 12px;
+  min-height: 48px;
+  width: 100%;
+  outline-offset: 2px;
+}
+textarea {
+  min-height: 128px;
+  resize: vertical;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--textMuted);
+}
+.empty {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--textMuted);
+}
+.empty svg {
+  color: var(--textMuted);
+  margin-bottom: 18px;
+}
+.empty h2 {
+  color: var(--textPrimary);
+  margin-bottom: 8px;
+}
+.empty p {
+  font-size: 14px;
+}
+.detail-empty {
+  margin: auto;
+  width: 100%;
+}
+.detail-empty span {
+  display: block;
+  font-size: 12px;
+  margin-top: 22px;
+}

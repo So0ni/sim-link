@@ -136,3 +136,31 @@ test('inventory arriving after expiry retains the original expiry reason', async
   assert.equal(command.state, 'cancelled');
   assert.equal(command.reason, 'expired');
 });
+
+test('expiry always wins over revocation, with or without an intervening read', async t => {
+  for (const queryFirst of [false, true]) {
+    const f = await fixture(t);
+    await f.cap(true);
+    const stale = (await f.post('/api/v1/commands', f.input())).json();
+    f.advance(1000);
+    const fresh = (await f.post('/api/v1/commands', f.input())).json();
+    f.advance(3599000);
+    if (queryFirst) await f.app.inject({ url: '/api/v1/commands', headers: f.headers });
+    const result = await f.app.inject({ method: 'DELETE', url: `/api/v1/devices/${f.device.deviceId}`, headers: f.headers });
+    assert.equal(result.statusCode, 200);
+    for (const [command, reason] of [[stale, 'expired'], [fresh, 'device_revoked']]) {
+      const row = (await f.app.inject({ url: `/api/v1/commands/request/${command.requestId}`, headers: f.headers })).json();
+      assert.deepEqual([row.state, row.reason], ['cancelled', reason]);
+    }
+  }
+});
+
+test('command transitions roll back when the device mutation fails', async t => {
+  const f = await fixture(t);
+  await f.cap(true);
+  const command = (await f.post('/api/v1/commands', f.input())).json();
+  f.app.store.exec("CREATE TRIGGER fail_revoke BEFORE DELETE ON devices BEGIN SELECT RAISE(ABORT, 'test'); END;");
+  const result = await f.app.inject({ method: 'DELETE', url: `/api/v1/devices/${f.device.deviceId}`, headers: f.headers });
+  assert.equal(result.statusCode, 500);
+  assert.equal((await f.claim(randomUUID())).json().command.id, command.id);
+});

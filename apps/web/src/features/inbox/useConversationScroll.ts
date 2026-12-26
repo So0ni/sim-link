@@ -3,8 +3,9 @@ import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 function revealMatch(element: HTMLElement, messageId?: string) {
   element.querySelector(".search-match")?.classList.remove("search-match");
   if (!messageId) return false;
-  const match = Array.from(element.querySelectorAll<HTMLElement>("[data-message-id]"))
-    .find(node => node.dataset.messageId === messageId);
+  const match = Array.from(element.querySelectorAll<HTMLElement>("[data-message-id]")).find(
+    (node) => node.dataset.messageId === messageId,
+  );
   if (!match) return false;
   match.classList.add("search-match");
   match.scrollIntoView({ block: match.offsetHeight > element.clientHeight ? "start" : "center" });
@@ -44,7 +45,10 @@ export function useConversationScroll(
     observer.observe(element);
     const content = element.querySelector(".messages");
     if (content) observer.observe(content);
-    return () => { element.removeEventListener("scroll", onScroll); observer.disconnect(); };
+    return () => {
+      element.removeEventListener("scroll", onScroll);
+      observer.disconnect();
+    };
   }, [root, selected]);
 
   // Layout effect precedes visibility-based read marking, avoiding marking the old top first.

@@ -1,0 +1,98 @@
+.read-only-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--textMuted);
+  padding: 20px;
+  border-top: 1px solid var(--borderSubtle);
+}
+.compose-form {
+  overflow: auto;
+  padding: 28px;
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto;
+}
+.compose-form label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.compose-form .sim-tabs {
+  margin-top: 0;
+}
+.compose-form textarea {
+  height: 176px;
+}
+.simple-page {
+  max-width: 760px;
+  padding: 32px 40px;
+  margin: 0 auto;
+}
+.simple-page > h1 {
+  margin-bottom: 8px;
+}
+.section-heading {
+  margin: 32px 0 16px;
+}
+.device-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--successSurface);
+  border-radius: 16px;
+  padding: 24px;
+  margin-top: 28px;
+}
+.device-summary.warning {
+  background: var(--warningSurface);
+}
+.device-summary p {
+  font-size: 14px;
+  margin-top: 5px;
+}
+.settings-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--borderSubtle);
+  font-size: 14px;
+}
+.settings-list dd {
+  margin: 0;
+  color: var(--textSecondary);
+}
+.sim-device {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--borderSubtle);
+}
+.sim-device p {
+  font-size: 13px;
+  color: var(--textMuted);
+}
+.sim-device > span {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--textSecondary);
+}
+.session-card {
+  display: flex;
+  gap: 14px;
+  margin: 20px 0;
+}
+.session-card p,
+.session-card small {
+  font-size: 13px;
+  color: var(--textSecondary);
+}
+.session-card small {
+  display: block;
+  margin-top: 8px;
+}

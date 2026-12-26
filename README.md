@@ -2,7 +2,7 @@
 
 自托管的远程 SIM 工具。Android 留守手机收发短信、同步新来电记录，单体服务存储与转发事件，Web/PWA 提供日常访问。
 
-**当前为 Alpha。** 核心收件已有单台真机验证；新来电同步已完成模拟器验证并安装真机，真实来电、远程发件、手机 Web Push 和长期后台运行仍有待验收项目。不要将它作为唯一的短信接收或紧急通信方式。
+**0.7.0 · Alpha** 核心收件已有单台真机验证；新来电同步已完成模拟器验证并安装真机，真实来电、远程发件、手机 Web Push 和长期后台运行仍有待验收项目。不要将它作为唯一的短信接收或紧急通信方式。
 
 ## 已实现
 
@@ -10,7 +10,7 @@
 - Web/PWA 收件列表、SIM 筛选、已读/未读及跨浏览器同步。
 - 持久登录、近期视图缓存、安装与更新入口。
 - 指定 SIM 远程发件，排队一小时，未领取超时取消；结果未知不自动重发。
-- Web Push 新短信提醒：默认关闭，主动授权；显示发件人，不显示正文。
+- Web Push 默认关闭。授权后默认仅显示发件人，正文预览可选。阅读或点击后尝试清除对应的系统通知，具体支持情况见 [PWA 说明](docs/PWA.md)。
 - 配对、设备撤销、SIM 名称与电话号码备注。Android 可选读取本机号码，核对后再保存。
 - 当前卡和历史记录分开筛选，可手动[关联同一张卡的旧记录](docs/SIM-MAPPING.md)，不改变发件目标。
 - 新来电记录：已接、未接、拒接、拦截；支持复制号码及打开当前设备拨号器确认回拨，与短信复用同一 SIM 名称，系统无法识别归属时显示未知。
@@ -50,6 +50,10 @@ unset simlink_password
 
 打开自己的 HTTPS 地址登录，然后进入「设备」创建一次性配对凭证。没有默认密码或公开注册。详细配置、macOS 输入方式、小内存服务器部署和备份见 [后端说明](services/api/README.md)。
 
+### 从 0.6.0 升级
+
+先备份数据卷，沿用原有配置和数据卷重新构建并启动服务。打开 Web 后接受更新，或关闭全部旧标签页再打开。Android 可以稍后用同一签名覆盖安装。无需重新配对或清库。旧服务端可配合新版 Web 执行本机已读清理，跨设备通知核对需要新版服务端。
+
 ## Android 安装与配对
 
 要求 Android 14+。当前尚未提供正式签名的发行 APK；请按 [Android 构建说明](apps/android/README.md) 本地构建并安装 Debug APK，或按 [发布说明](docs/RELEASING.md) 配置自己的 Release 签名。
@@ -81,6 +85,8 @@ unset simlink_password
 - [Web/PWA](apps/web/README.md)：React、TypeScript、Vite。
 - [Android](apps/android/README.md)：Kotlin、原生 View、平台短信 API。
 - [架构](docs/ARCHITECTURE.md)、[API 契约](docs/API-V1.md)、[产品行为](docs/UX.md)。
+
+仓库根目录的 `npm run check` 使用 Node.js 24，检查[生成契约](packages/contracts/README.md)、代码格式、API 和 Web。首次运行请按贡献说明安装三处依赖。
 
 开发流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，版本记录见 [CHANGELOG.md](CHANGELOG.md)。仓库配置了 CI；尚未在远程平台实际运行的工作流不能视为已通过。
 

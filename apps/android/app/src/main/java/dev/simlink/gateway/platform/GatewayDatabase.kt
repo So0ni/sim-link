@@ -6,7 +6,9 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /** Schema owner. Opening a P0 database preserves messages and never enrolls historical SMS. */
 class GatewayDatabase private constructor(context: Context) : SQLiteOpenHelper(context, "gateway.db", null, 8) {
-    init { setWriteAheadLoggingEnabled(true) }
+    init {
+        setWriteAheadLoggingEnabled(true)
+    }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE messages (id TEXT PRIMARY KEY, address TEXT NOT NULL, body TEXT NOT NULL, sub_id INTEGER NOT NULL, time INTEGER NOT NULL, outgoing INTEGER NOT NULL, interrupted INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("CREATE TABLE parts (message_id TEXT NOT NULL, part_index INTEGER NOT NULL, result INTEGER, PRIMARY KEY(message_id, part_index))")

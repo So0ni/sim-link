@@ -1,15 +1,15 @@
 package dev.simlink.gateway.sync
 
 import android.content.Context
+import android.os.SystemClock
 import dev.simlink.gateway.BuildConfig
 import dev.simlink.gateway.connection.ApiFailure
 import dev.simlink.gateway.connection.ConnectionStore
 import dev.simlink.gateway.connection.GatewayApi
 import dev.simlink.gateway.connection.RequestCancellation
-import org.json.JSONObject
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import android.os.SystemClock
+import org.json.JSONObject
 
 /** Network tasks never use the SMS receiver's DB executor. */
 object NetworkIo {
@@ -19,8 +19,7 @@ object NetworkIo {
 class SyncRunner(private val context: Context) {
     private val connections = ConnectionStore(context)
     private val queue = SyncQueue(context)
-    fun run(cancellation: RequestCancellation, heartbeatAlreadySent: Boolean = false): Boolean =
-        SyncRunGate.run { runExclusive(cancellation, heartbeatAlreadySent) }
+    fun run(cancellation: RequestCancellation, heartbeatAlreadySent: Boolean = false): Boolean = SyncRunGate.run { runExclusive(cancellation, heartbeatAlreadySent) }
 
     private fun runExclusive(cancellation: RequestCancellation, heartbeatAlreadySent: Boolean): Boolean {
         SyncDiagnostics.record(SyncDiagnostics.Phase.SYNC_STARTED)
@@ -65,23 +64,31 @@ class SyncRunner(private val context: Context) {
                     try {
                         val result = api.upload(body, token)
                         UploadAck(result.getString("eventId"), result.getLong("sequence"), result.getLong("syncedAt"))
-                    } catch (error: ApiFailure) { throw UploadFailure(error.status, error.hasRetryAfter) }
+                    } catch (error: ApiFailure) {
+                        throw UploadFailure(error.status, error.hasRetryAfter)
+                    }
                 }
-            } finally { deadline.cancel(false) }
+            } finally {
+                deadline.cancel(false)
+            }
         }, { cancellation.stopped.get() }, { token ->
             try {
                 if (connection.serverId == null) {
                     // Legacy bindings are claimed only by proving possession of their existing token.
                     try {
-                        val serverId = api.identity(token,connection.deviceId,dev.simlink.gateway.connection.InstallationStore(context).id,null)
-                        connections.rememberIdentity(connection.generation,serverId)
-                    } catch (error: ApiFailure) { if (error.status != 404) throw error }
-                    catch (_: org.json.JSONException) { /* Older server without identity capability. */ }
+                        val serverId = api.identity(token, connection.deviceId, dev.simlink.gateway.connection.InstallationStore(context).id, null)
+                        connections.rememberIdentity(connection.generation, serverId)
+                    } catch (error: ApiFailure) {
+                        if (error.status != 404) throw error
+                    } catch (_: org.json.JSONException) { /* Older server without identity capability. */ }
                 }
                 try {
                     if (!heartbeatAlreadySent) api.heartbeat(token)
                     SyncDiagnostics.record(SyncDiagnostics.Phase.HEARTBEAT_OK)
-                } catch (error: Exception) { SyncDiagnostics.failure(error); throw error }
+                } catch (error: Exception) {
+                    SyncDiagnostics.failure(error)
+                    throw error
+                }
                 val inventory = dev.simlink.gateway.telephony.SimInventory(context)
                 val snapshot = inventory.refresh()
                 val serverTime = api.inventory(snapshot.json(), token)
@@ -90,10 +97,12 @@ class SyncRunner(private val context: Context) {
                     // Pre-upgrade servers already expose their clock via the heartbeat endpoint.
                     inventory.confirmRecovery(snapshot, if (serverTime > 0) serverTime else api.heartbeat(token))
                 }
-                dev.simlink.gateway.commands.RemoteCommands(context,api,cancellation).run(connection,token)
-            } catch (error: ApiFailure) { throw UploadFailure(error.status, error.hasRetryAfter) }
+                dev.simlink.gateway.commands.RemoteCommands(context, api, cancellation).run(connection, token)
+            } catch (error: ApiFailure) {
+                throw UploadFailure(error.status, error.hasRetryAfter)
+            }
         }, maxEvents = if (dev.simlink.gateway.calls.CallStore(context).pending(connection.generation) > 0) 8 else 40).run()
-        val callsRetry = dev.simlink.gateway.calls.CallSync(context).run(connection,api,cancellation)
+        val callsRetry = dev.simlink.gateway.calls.CallSync(context).run(connection, api, cancellation)
         return smsRetry || callsRetry
     }
 }

@@ -4,7 +4,7 @@ import { mappingKey, simTitle, type Sim } from "./api.ts";
 export function simFilters(sims: Sim[], references: Map<string, string>) {
   const current = new Map<string, string>();
   const history = new Map<string, string>();
-  const activeById = new Map(sims.filter(s => s.state === "active").map(s => [s.id, s]));
+  const activeById = new Map(sims.filter((s) => s.state === "active").map((s) => [s.id, s]));
   const linked = new Map<string, string>();
   for (const sim of sims) {
     const key = mappingKey(sim);
@@ -12,7 +12,8 @@ export function simFilters(sims: Sim[], references: Map<string, string>) {
       current.set(key, simTitle(sim));
       continue;
     }
-    const prefix = sim.state === "unknown" ? "状态未知" : sim.state === "detached" ? "已解绑" : "历史";
+    const prefix =
+      sim.state === "unknown" ? "状态未知" : sim.state === "detached" ? "已解绑" : "历史";
     history.set(key, `${prefix} · ${simTitle(sim)}`);
     const target = sim.historyTargetId && activeById.get(sim.historyTargetId);
     if (sim.state === "inactive" && target && target.deviceId === sim.deviceId)
@@ -24,10 +25,16 @@ export function simFilters(sims: Sim[], references: Map<string, string>) {
   const tabs = disambiguate(current);
   const other = disambiguate(history);
   return {
-    tabs, other, labels: new Map([...tabs, ...other]),
+    tabs,
+    other,
+    labels: new Map([...tabs, ...other]),
     includes(selected: string, key: string) {
-      return selected === "all" || selected === key || linked.get(key) === selected ||
-        (selected === "history" && history.has(key));
+      return (
+        selected === "all" ||
+        selected === key ||
+        linked.get(key) === selected ||
+        (selected === "history" && history.has(key))
+      );
     },
   };
 }

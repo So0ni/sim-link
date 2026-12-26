@@ -17,27 +17,37 @@ interface SyncStorage {
 }
 
 /** Pure coordination: no Android, HTTP, JSON or scheduler dependency. */
-class SyncEngine(private val storage: SyncStorage,
-                 private val upload: (UploadEvent, String) -> UploadAck,
-                 private val cancelled: () -> Boolean,
-                 private val heartbeat: (String) -> Unit = {},
-                 private val maxEvents: Int = 40) {
+class SyncEngine(
+    private val storage: SyncStorage,
+    private val upload: (UploadEvent, String) -> UploadAck,
+    private val cancelled: () -> Boolean,
+    private val heartbeat: (String) -> Unit = {},
+    private val maxEvents: Int = 40
+) {
     fun run(): Boolean {
         val config = storage.target() ?: return false
         if (!config.enabled) return false
-        val token = try { config.token() } catch (_: Exception) {
-            storage.pause(config.generation, "凭证无法读取，请重新配对"); return false
+        val token = try {
+            config.token()
+        } catch (_: Exception) {
+            storage.pause(config.generation, "凭证无法读取，请重新配对")
+            return false
         }
         if (cancelled()) return true
         if (storage.currentGeneration() != config.generation) return false
         var heartbeatRetry = false
-        try { heartbeat(token) } catch (error: UploadFailure) {
+        try {
+            heartbeat(token)
+        } catch (error: UploadFailure) {
             if (error.status == 401 || error.status == 403) {
-                storage.pause(config.generation, "服务器拒绝设备凭证，请重新配对"); return false
+                storage.pause(config.generation, "服务器拒绝设备凭证，请重新配对")
+                return false
             }
             // Older API v1 servers have no heartbeat route; SMS upload remains compatible.
             heartbeatRetry = error.status != 404
-        } catch (_: Exception) { heartbeatRetry = true }
+        } catch (_: Exception) {
+            heartbeatRetry = true
+        }
         repeat(maxEvents) {
             if (cancelled()) return true
             if (storage.currentGeneration() != config.generation) return false
@@ -50,13 +60,19 @@ class SyncEngine(private val storage: SyncStorage,
                 storage.notice(config.generation, "最近一次上传已获服务器确认")
             } catch (error: UploadFailure) {
                 if (cancelled()) return true
-                when(uploadAction(error.status)) {
-                    UploadAction.PAUSE_CONNECTION -> { storage.pause(config.generation, "服务器拒绝设备凭证，请重新配对"); return false }
+                when (uploadAction(error.status)) {
+                    UploadAction.PAUSE_CONNECTION -> {
+                        storage.pause(config.generation, "服务器拒绝设备凭证，请重新配对")
+                        return false
+                    }
                     UploadAction.BLOCK_EVENT -> {
                         storage.block(config.generation, event, "HTTP ${error.status}")
                         storage.notice(config.generation, "存在无法同步的事件（HTTP ${error.status}），请检查服务器或手机时间")
                     }
-                    UploadAction.RETRY -> { storage.notice(config.generation, "服务器暂时不可用，等待重试"); return true }
+                    UploadAction.RETRY -> {
+                        storage.notice(config.generation, "服务器暂时不可用，等待重试")
+                        return true
+                    }
                 }
             } catch (_: Exception) {
                 if (!cancelled()) storage.notice(config.generation, "连接或回执未确认，保留队列等待重试")

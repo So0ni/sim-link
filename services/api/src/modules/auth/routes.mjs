@@ -6,7 +6,9 @@ export function registerAuthRoutes(app, { auth, sessions, loginLimit }) {
     { schema: { body: object({ password: string(1024, 12) }) } },
     async (req, reply) => {
       sessions.checkOrigin(req);
-      const raw = await loginLimit.verify(req.ip, () => auth.login(req.body.password, req.headers["user-agent"]));
+      const raw = await loginLimit.verify(req.ip, () =>
+        auth.login(req.body.password, req.headers["user-agent"]),
+      );
       sessions.cookie(reply, raw);
       return { csrfToken: csrf(raw) };
     },

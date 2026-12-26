@@ -1,0 +1,45 @@
+.primary,
+.secondary {
+  min-height: 48px;
+  padding: 12px 20px;
+  font-weight: 600;
+}
+.primary {
+  background: var(--primary);
+  color: var(--onPrimary);
+}
+.primary:hover {
+  background: var(--primaryHover);
+}
+.primary:active {
+  background: var(--primaryPressed);
+}
+.secondary {
+  border: 1px solid var(--borderControl);
+  background: white;
+  color: var(--primary);
+}
+.primary:disabled {
+  background: var(--disabledSurface);
+  color: var(--disabledText);
+}
+.full {
+  width: 100%;
+}
+.text-button {
+  color: var(--primary);
+  padding: 8px 0;
+}
+.muted {
+  color: var(--textSecondary);
+}
+.warning {
+  color: var(--warningText);
+}
+.online {
+  color: var(--successText);
+}
+.error {
+  color: var(--dangerText);
+  font-size: 13px;
+}

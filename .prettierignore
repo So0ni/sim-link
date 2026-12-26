@@ -1,0 +1,4 @@
+apps/web/src/demo/
+apps/web/src/shared/api/contract.generated.ts
+packages/contracts/openapi.json
+services/api/src/platform/contract.generated.mjs

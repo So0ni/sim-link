@@ -14,3 +14,18 @@ buildscript {
     }
 }
 plugins { id("com.android.application") version "9.2.1" apply false }
+
+// Keep formatting tools isolated from both the Android plugin and the shipped APK.
+val ktlint by configurations.creating
+dependencies {
+    ktlint("com.pinterest.ktlint:ktlint-cli:1.7.1:all") { isTransitive = false }
+}
+for (mode in listOf("Check", "Format")) {
+    tasks.register<JavaExec>("ktlint$mode") {
+        group = "verification"
+        classpath = ktlint
+        mainClass.set("com.pinterest.ktlint.Main")
+        if (mode == "Format") args("-F")
+        args("app/src/**/*.kt", "!**/contract/ContractGenerated.kt")
+    }
+}

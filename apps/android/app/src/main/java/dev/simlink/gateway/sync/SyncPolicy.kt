@@ -6,5 +6,4 @@ fun uploadAction(status: Int): UploadAction = when {
     status == 408 || status == 429 || status >= 500 -> UploadAction.RETRY
     else -> UploadAction.BLOCK_EVENT
 }
-fun matchesAck(eventId: String, ackId: String, sequence: Long, syncedAt: Long): Boolean =
-    eventId == ackId && sequence > 0 && syncedAt >= 0
+fun matchesAck(eventId: String, ackId: String, sequence: Long, syncedAt: Long): Boolean = eventId == ackId && sequence > 0 && syncedAt >= 0

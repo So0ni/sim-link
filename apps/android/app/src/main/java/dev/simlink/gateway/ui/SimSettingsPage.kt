@@ -15,7 +15,7 @@ import dev.simlink.gateway.R
 import dev.simlink.gateway.connection.Connection
 import dev.simlink.gateway.connection.ConnectionStore
 import dev.simlink.gateway.connection.NumberResult
-import dev.simlink.gateway.connection.confirmSimNumber
+import dev.simlink.gateway.connection.SimNumberSync
 import dev.simlink.gateway.data.LocalIo
 import dev.simlink.gateway.sync.NetworkIo
 import dev.simlink.gateway.telephony.SimInventory
@@ -62,8 +62,11 @@ class SimSettingsPage(
                             content.addView(note("可选。运营商可能没有提供号码。跳过授权也能手动填写，不影响短信收发。"))
                             request("允许读取本机号码", Manifest.permission.READ_PHONE_NUMBERS)
                         }
-                        if (connection?.enabled != true) content.addView(note("配对并开启同步后，可将号码保存到网页。"))
-                        else content.addView(note("已有号码可在网页的「设备」中修改。换卡后请重新核对。"))
+                        if (connection?.enabled != true) {
+                            content.addView(note("配对并开启同步后，可将号码保存到网页。"))
+                        } else {
+                            content.addView(note("已有号码可在网页的「设备」中修改。换卡后请重新核对。"))
+                        }
                     }
                 }
                 content.addView(style.action("重新检查") { draw() })
@@ -73,9 +76,11 @@ class SimSettingsPage(
 
     private fun request(label: String, permission: String) {
         content.addView(style.action(label, primary = true) { activity.requestPermissions(arrayOf(permission), 10) })
-        content.addView(style.action("打开应用权限设置") {
-            activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
-        })
+        content.addView(
+            style.action("打开应用权限设置") {
+                activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
+            }
+        )
     }
 
     private fun card(mapping: SimMapping, connection: Connection?, canRead: Boolean, number: String?) {
@@ -84,11 +89,15 @@ class SimSettingsPage(
         val panel = style.panel()
         panel.addView(style.statusHeading(R.drawable.ic_sim_card, title))
         panel.addView(note("系统订阅 ${sim.subscriptionId}"))
-        panel.addView(style.label(when {
-            number != null -> "系统号码  $number"
-            canRead -> "系统未提供可用号码"
-            else -> "尚未授权读取号码"
-        }))
+        panel.addView(
+            style.label(
+                when {
+                    number != null -> "系统号码  $number"
+                    canRead -> "系统未提供可用号码"
+                    else -> "尚未授权读取号码"
+                }
+            )
+        )
         if (connection?.enabled == true) {
             val feedback = note("").apply {
                 visibility = View.GONE
@@ -101,7 +110,7 @@ class SimSettingsPage(
                     feedback.visibility = View.VISIBLE
                     feedback.text = "正在保存…"
                     NetworkIo.executor.execute {
-                        val result = confirmSimNumber(app, connection, mapping, phone)
+                        val result = SimNumberSync(app).confirm(connection, mapping, phone)
                         activity.runOnUiThread {
                             if (!visible() || !panel.isAttachedToWindow) return@runOnUiThread
                             action.isEnabled = result != NumberResult.SAVED
@@ -125,7 +134,8 @@ class SimSettingsPage(
 
     private fun confirm(title: String, connection: Connection, number: String?, submit: (String) -> Unit) {
         val field = style.decorateField(EditText(activity)).apply {
-            hint = "输入本机号码"; contentDescription = "本机号码"
+            hint = "输入本机号码"
+            contentDescription = "本机号码"
             isSaveEnabled = false
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             inputType = InputType.TYPE_CLASS_PHONE

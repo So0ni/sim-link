@@ -1,9 +1,9 @@
 package dev.simlink.gateway.sync
 
 import android.app.job.JobInfo
+import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.app.job.JobService
-import android.app.job.JobParameters
 import android.content.ComponentName
 import android.content.Context
 import dev.simlink.gateway.connection.RequestCancellation
@@ -46,10 +46,17 @@ object SyncScheduler {
         })
     }
 
-    internal fun started(id: Int) { if (id == INCOMING) incomingDispatch.started() }
-    internal fun stopped(id: Int) { if (id == INCOMING) incomingDispatch.stopped() }
+    internal fun started(id: Int) {
+        if (id == INCOMING) incomingDispatch.started()
+    }
+    internal fun stopped(id: Int) {
+        if (id == INCOMING) incomingDispatch.stopped()
+    }
     internal fun finished(id: Int, retry: Boolean, finish: (Boolean) -> Unit) {
-        if (id != INCOMING) { finish(retry); return }
+        if (id != INCOMING) {
+            finish(retry)
+            return
+        }
         incomingDispatch.finished(retry, finish)
     }
 
@@ -64,7 +71,9 @@ object SyncScheduler {
         HeartbeatAlarm.cancel(context)
         dev.simlink.gateway.calls.CallCaptureScheduler.cancel(context)
         val jobs = context.getSystemService(JobScheduler::class.java)
-        jobs.cancel(IMMEDIATE); jobs.cancel(PERIODIC); jobs.cancel(INCOMING)
+        jobs.cancel(IMMEDIATE)
+        jobs.cancel(PERIODIC)
+        jobs.cancel(INCOMING)
     }
 }
 class UploadJobService : JobService() {
@@ -76,7 +85,11 @@ class UploadJobService : JobService() {
         val cancellation = RequestCancellation()
         running[params.jobId] = cancellation
         NetworkIo.executor.execute {
-            val retry = try { SyncRunner(applicationContext).run(cancellation) } catch (_: Exception) { true }
+            val retry = try {
+                SyncRunner(applicationContext).run(cancellation)
+            } catch (_: Exception) {
+                true
+            }
             mainExecutor.execute {
                 if (running[params.jobId] === cancellation) {
                     running.remove(params.jobId)
@@ -94,7 +107,11 @@ class UploadJobService : JobService() {
         return true
     }
     override fun onDestroy() {
-        running.forEach { (id, cancellation) -> cancellation.cancel(); SyncScheduler.stopped(id) }; running.clear()
+        running.forEach { (id, cancellation) ->
+            cancellation.cancel()
+            SyncScheduler.stopped(id)
+        }
+        running.clear()
         super.onDestroy()
     }
 }

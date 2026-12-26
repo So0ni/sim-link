@@ -1,0 +1,70 @@
+.wordmark {
+  font-size: 25px;
+  font-weight: 650;
+  letter-spacing: -0.7px;
+  color: #344159;
+}
+.app-shell {
+  height: 100dvh;
+  min-height: 500px;
+  display: flex;
+  overflow: hidden;
+}
+.sidebar {
+  width: 192px;
+  flex-shrink: 0;
+  background: var(--surfaceSubtle);
+  border-right: 1px solid var(--borderSubtle);
+  display: flex;
+  flex-direction: column;
+  padding: 25px 12px;
+}
+.sidebar > .wordmark {
+  padding: 0 12px;
+  margin-bottom: 32px;
+}
+.sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sidebar nav a {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  color: var(--textSecondary);
+}
+nav a:hover {
+  background: var(--surfaceSelected);
+}
+nav a[aria-current="page"] {
+  background: var(--surfaceSelected);
+  color: var(--primary);
+  font-weight: 600;
+}
+.sidebar-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.demo-trigger {
+  align-self: flex-start;
+  color: var(--textSecondary);
+  font-size: 13px;
+}
+.host {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--textMuted);
+  font-size: 12px;
+  padding: 0 12px;
+}
+.main {
+  min-width: 0;
+  flex: 1;
+  overflow: auto;
+}

@@ -1,8 +1,11 @@
 package dev.simlink.gateway.telephony
 
 enum class SendState(val label: String) {
-    PROCESSING("正在发送"), SENT("已发送 · 暂无送达报告"),
-    FAILED("发送失败"), PARTIAL("部分分段已发送，请核对"), UNKNOWN("结果未确认，可能已发出")
+    PROCESSING("正在发送"),
+    SENT("已发送 · 暂无送达报告"),
+    FAILED("发送失败"),
+    PARTIAL("部分分段已发送，请核对"),
+    UNKNOWN("结果未确认，可能已发出")
 }
 
 fun summarizeSend(results: List<Int?>, interrupted: Boolean, ageMillis: Long): SendState {

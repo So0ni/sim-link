@@ -39,22 +39,18 @@ export class ApiClient {
         ? AbortSignal.any([options.signal, AbortSignal.timeout(15000)])
         : AbortSignal.timeout(15000),
       headers: {
-        ...(options.body !== undefined
-          ? { "Content-Type": "application/json" }
-          : {}),
+        ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...(method !== "GET" && this.csrf ? { "X-CSRF-Token": this.csrf } : {}),
       },
-      body:
-        options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
     if (!response.ok) {
-      if (
-        response.status === 401 &&
-        options.authenticated !== false &&
-        epoch === this.generation
-      )
+      if (response.status === 401 && options.authenticated !== false && epoch === this.generation)
         this.onUnauthorized();
-      throw new ApiError(response.status, parseRetryAfter(response.headers?.get("Retry-After") ?? null));
+      throw new ApiError(
+        response.status,
+        parseRetryAfter(response.headers?.get("Retry-After") ?? null),
+      );
     }
     return response.json() as Promise<T>;
   }
@@ -62,9 +58,11 @@ export class ApiClient {
 export function errorText(error: unknown) {
   if (error instanceof ApiError) {
     if (error.status === 401) return "登录已失效，请重新登录。";
-    if (error.status === 403)
-      return "请求被拒绝，请检查服务器地址配置或刷新页面。";
-    if (error.status === 429) return error.retryAfter === null ? "操作过于频繁，请稍后再试。" : `操作过于频繁，请 ${error.retryAfter} 秒后再试。`;
+    if (error.status === 403) return "请求被拒绝，请检查服务器地址配置或刷新页面。";
+    if (error.status === 429)
+      return error.retryAfter === null
+        ? "操作过于频繁，请稍后再试。"
+        : `操作过于频繁，请 ${error.retryAfter} 秒后再试。`;
     if (error.status === 400) return "请求内容不符合要求，请检查后重试。";
   }
   return "暂时无法连接服务器，请重试。";

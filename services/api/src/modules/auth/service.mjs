@@ -8,12 +8,7 @@ const DAY = 86400000;
 export function createAuthService(db, now) {
   return {
     async login(password, userAgent = "") {
-      if (
-        !(await verifyPassword(
-          db.prepare("SELECT * FROM admin WHERE id=1").get(),
-          password,
-        ))
-      )
+      if (!(await verifyPassword(db.prepare("SELECT * FROM admin WHERE id=1").get(), password)))
         fail(401, "invalid_credentials");
       const raw = token();
       const stamp = now();
@@ -26,7 +21,12 @@ export function createAuthService(db, now) {
           stamp + 90 * DAY,
           stamp,
         );
-        db.prepare("INSERT INTO session_details VALUES (?, ?, ?, ?)").run(id, sessionName(userAgent), stamp, stamp);
+        db.prepare("INSERT INTO session_details VALUES (?, ?, ?, ?)").run(
+          id,
+          sessionName(userAgent),
+          stamp,
+          stamp,
+        );
       })();
       return raw;
     },
@@ -40,16 +40,20 @@ export function createAuthService(db, now) {
     },
     resume(session, userAgent = "") {
       return db.transaction(() => {
-        if (!db.prepare("SELECT 1 FROM sessions WHERE hash=? AND expires_at>?").get(session.hash, now())) fail(401, "session_expired");
-        db.prepare(`INSERT INTO session_details VALUES (?, ?, NULL, ?)
-          ON CONFLICT(session_id) DO UPDATE SET last_active_at=excluded.last_active_at, name=excluded.name`)
-          .run(session.id, sessionName(userAgent), now());
+        if (
+          !db
+            .prepare("SELECT 1 FROM sessions WHERE hash=? AND expires_at>?")
+            .get(session.hash, now())
+        )
+          fail(401, "session_expired");
+        db.prepare(
+          `INSERT INTO session_details VALUES (?, ?, NULL, ?)
+          ON CONFLICT(session_id) DO UPDATE SET last_active_at=excluded.last_active_at, name=excluded.name`,
+        ).run(session.id, sessionName(userAgent), now());
         const stamp = now();
         if (stamp - session.renewed_at < DAY) return false;
         const result = db
-          .prepare(
-            "UPDATE sessions SET expires_at=?, renewed_at=? WHERE hash=? AND expires_at>?",
-          )
+          .prepare("UPDATE sessions SET expires_at=?, renewed_at=? WHERE hash=? AND expires_at>?")
           .run(stamp + 90 * DAY, stamp, session.hash, stamp);
         if (!result.changes) fail(401, "session_expired");
         return true;
@@ -66,7 +70,8 @@ export function createAuthService(db, now) {
            s.id=? AS current FROM sessions s LEFT JOIN session_details d ON d.session_id=s.id
            WHERE s.expires_at>? ORDER BY current DESC, d.last_active_at DESC, s.id`,
         )
-        .all(currentId, now()).map(row => ({ ...row, current: !!row.current }));
+        .all(currentId, now())
+        .map((row) => ({ ...row, current: !!row.current }));
     },
     revoke(id) {
       db.prepare("DELETE FROM sessions WHERE id=?").run(id);
@@ -77,10 +82,27 @@ export function createAuthService(db, now) {
 // Coarse labels only: never store raw User-Agent or pretend it identifies hardware.
 export function sessionName(value) {
   const ua = String(value).slice(0, 1024);
-  const platform = /iPhone/i.test(ua) ? 'iPhone' : /iPad/i.test(ua) ? 'iPad' :
-    /Android/i.test(ua) ? 'Android' : /Windows/i.test(ua) ? 'Windows' :
-    /Macintosh|Mac OS X/i.test(ua) ? 'Mac / iPad' : /Linux/i.test(ua) ? 'Linux' : '未知系统';
-  const browser = /Edg(?:e|A|iOS)?\//i.test(ua) ? 'Edge' : /Firefox|FxiOS/i.test(ua) ? 'Firefox' :
-    /Chrome|CriOS/i.test(ua) ? 'Chrome' : /Safari/i.test(ua) ? 'Safari' : '浏览器';
+  const platform = /iPhone/i.test(ua)
+    ? "iPhone"
+    : /iPad/i.test(ua)
+      ? "iPad"
+      : /Android/i.test(ua)
+        ? "Android"
+        : /Windows/i.test(ua)
+          ? "Windows"
+          : /Macintosh|Mac OS X/i.test(ua)
+            ? "Mac / iPad"
+            : /Linux/i.test(ua)
+              ? "Linux"
+              : "未知系统";
+  const browser = /Edg(?:e|A|iOS)?\//i.test(ua)
+    ? "Edge"
+    : /Firefox|FxiOS/i.test(ua)
+      ? "Firefox"
+      : /Chrome|CriOS/i.test(ua)
+        ? "Chrome"
+        : /Safari/i.test(ua)
+          ? "Safari"
+          : "浏览器";
   return `${platform} · ${browser}`;
 }

@@ -13,7 +13,10 @@ internal class IncomingSyncDispatch {
         return schedule()
     }
 
-    @Synchronized fun started() { running = true; requested = false }
+    @Synchronized fun started() {
+        running = true
+        requested = false
+    }
 
     @Synchronized fun finished(retry: Boolean, finish: (Boolean) -> Unit) {
         // jobFinished is asynchronous. Let the system reschedule the same job rather than
@@ -23,9 +26,11 @@ internal class IncomingSyncDispatch {
         requested = false
     }
 
-    @Synchronized fun stopped() { running = false; requested = false }
+    @Synchronized fun stopped() {
+        running = false
+        requested = false
+    }
 }
 
 /** A rejected expedited request must still register durable ordinary work. */
-internal fun scheduleIncomingWithFallback(expedited: () -> Boolean, ordinary: () -> Boolean): Boolean =
-    expedited() || ordinary()
+internal fun scheduleIncomingWithFallback(expedited: () -> Boolean, ordinary: () -> Boolean): Boolean = expedited() || ordinary()

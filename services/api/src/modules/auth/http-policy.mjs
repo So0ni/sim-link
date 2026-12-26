@@ -20,8 +20,7 @@ export function createSessionPolicy(auth, origin) {
     write(req) {
       checkOrigin(req);
       const session = read(req);
-      if (req.headers["x-csrf-token"] !== csrf(session.raw))
-        fail(403, "csrf_rejected");
+      if (req.headers["x-csrf-token"] !== csrf(session.raw)) fail(403, "csrf_rejected");
       return session;
     },
     cookie(reply, raw, age = 90 * 86400) {

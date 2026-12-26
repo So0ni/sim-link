@@ -1,0 +1,125 @@
+.auth-screen {
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 40px 24px;
+}
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+}
+.auth-card .wordmark {
+  font-size: 28px;
+}
+.eyebrow {
+  font-size: 13px;
+  color: var(--textMuted);
+  margin-top: 8px;
+}
+.auth-card h1 {
+  margin: 48px 0 12px;
+}
+.demo-note {
+  background: var(--surfaceSubtle);
+  display: flex;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 12px;
+  margin: 32px 0 24px;
+}
+.demo-note svg {
+  color: var(--primary);
+}
+.demo-note strong {
+  font-size: 14px;
+}
+.demo-note p {
+  font-size: 13px;
+  color: var(--textSecondary);
+  margin-top: 5px;
+}
+.auth-hint {
+  text-align: center;
+  font-size: 13px;
+  color: var(--textSecondary);
+  margin-top: 20px;
+}
+.auth-footer {
+  margin-top: 64px;
+  text-align: center;
+  color: var(--textMuted);
+  font-size: 12px;
+}
+.bottom-nav,
+.mobile-brand {
+  display: none;
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translate(-50%, 12px);
+  background: var(--textPrimary);
+  color: white;
+  padding: 12px 20px;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px #17203320;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 180ms,
+    transform 180ms;
+  z-index: 5;
+  max-width: calc(100% - 32px);
+  font-size: 14px;
+}
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+dialog {
+  border: 1px solid var(--borderSubtle);
+  padding: 0;
+  border-radius: 20px;
+  max-width: 440px;
+  width: calc(100% - 40px);
+  color: var(--textPrimary);
+  box-shadow: 0 20px 80px #17203322;
+}
+dialog::backdrop {
+  background: var(--scrim);
+}
+.dialog-content {
+  padding: 28px;
+}
+.dialog-content > h2 {
+  margin: 14px 0 12px;
+}
+.dialog-content > p {
+  color: var(--textSecondary);
+  font-size: 14px;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+}
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--borderSubtle);
+  font-size: 14px;
+}
+.toggle-row input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--primary);
+}
+.dialog-content > .full {
+  margin-top: 12px;
+}

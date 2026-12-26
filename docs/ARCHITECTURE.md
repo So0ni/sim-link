@@ -13,7 +13,8 @@ apps/web/src/
     inbox/                 # 收件 API、分组模型、拉取 hook、列表详情
     devices/               # 设备 API、配对与撤销页面
     sims/                  # SIM 名称与号码编辑
-    send/                  # 发件草稿、提交与状态查询
+    send/                  # 新建与回复共用的 Submission、草稿、状态查询
+    calls/                 # 来电查询、查看回执与列表
     push/                  # 此安装实例的通知订阅与测试
   pwa/                     # 安装、静态缓存、更新与通知 Worker
   shared/ui/               # 页面品牌、刷新按钮
@@ -22,21 +23,23 @@ apps/web/src/
 
 services/api/src/
   server.mjs               # 环境、监听、退出
-  app.mjs                  # 依赖装配、生命周期、模块注册
+  app.mjs                  # 依赖装配、生命周期
+  routes.mjs               # v1 路由注册，供 Fastify 和契约生成共用
   platform/                # SQLite 迁移/连接、HTTP 策略、限流、密码学基础
   modules/
     auth/                  # credentials、service、HTTP policy、routes
     devices/               # service、routes
     inbox/                 # service、routes
     sims/                  # SIM 清单与备注
-    commands/              # 幂等命令、领取、取消与结果
+    commands/              # service 编排、lifecycle 状态转换、policy 规则、repository 持久化
+    calls/                 # 来电存储、查询与归属补齐
     push/                  # VAPID、订阅与持久通知队列
   admin.mjs                # CLI 管理员初始化，调用 auth 能力
 ```
 
 Web：`app → features → shared`。功能模型不访问 DOM/fetch/localStorage；请求集中在 feature API 或 auth controller，共享 HTTP 客户端只负责传输。业务页面不直接导入其他 feature 的内部状态；应用层负责组合。客户端不导入服务端源码，服务端不导入 Web 源码，Docker 只复制静态构建产物。
 
-后端：`server → app → routes → service → platform`。route 负责 HTTP 参数、鉴权、响应；service 拥有业务规则、SQL 和事务。SQL 暂保留在对应功能 service 内，避免为每条查询创建无意义的通用 repository。一个功能的查询明显增长、需要替换存储或复用查询时，再在该功能内提取 repository；不建立所有模块都可任意操作的“大数据访问层”。所有表结构迁移由 platform/store 统一排序执行，功能模块仅修改自己拥有的状态。
+后端：`server → app → routes → service → platform`。route 负责 HTTP 参数、鉴权、响应；service 拥有业务规则、SQL 和事务。发件命令的写入集中于 commands/repository。设备撤销与 SIM 报告在各自事务中调用 app 注入的生命周期函数，先检查过期，再处理撤销或换卡。任一写入失败时整个事务回滚。其他模块的简单查询保留在所属 service。所有表结构迁移由 platform/store 统一排序执行，功能模块仅修改自己拥有的状态。
 
 模块依赖通过 app 显式注入（数据库、时钟、服务和会话策略），不使用全局服务定位器。inbox 通过设备服务验证凭证，不直接查询 devices 表；设备模块不读取 sessions 表。通用 token/hash/scrypt 工具属于 platform，不能为了复用随机数而依赖管理员初始化逻辑。平台层不得反向导入业务模块。
 
@@ -57,7 +60,11 @@ Web：`app → features → shared`。功能模型不访问 DOM/fetch/localStora
 
 ## 协议与扩展方式
 
-`docs/API-V1.md` 是当前跨端协议说明，后端 route JSON Schema 执行输入校验，Web feature API 声明响应类型。当前响应类型尚未从 schema 生成；改协议必须同时更新服务端、Web 和 Android 接入计划及测试，不能只依赖 TypeScript 推断兼容。Android 接入时可以引入 `packages/api-contract` 的 OpenAPI 源定义与生成校验；在真正引入生成链路前不创建占位 package。
+[API v1](API-V1.md) 记录协议语义。[开发工具](../scripts/contracts/spec.mjs) 从服务端路由提取请求 Schema，补齐主要响应，生成 [OpenAPI、Web 类型与 Android 请求类](../packages/contracts/README.md)。三端构建互相独立。新增可选能力时保留旧请求格式，为旧服务端提供降级路径。
+
+Web 的 Messaging 在已验证会话中共享 SIM 和发件视图。收件、来电、发件通过 useForegroundRefresh 串行刷新同一资源。Submission 为每份草稿保留一次提交，只有用户主动核对且服务器明确返回找不到原请求时，才用原编号重提。切换页面不清除草稿，退出会话后释放。草稿不进本地快照。
+
+Android 的 MainActivity 管理导航和生命周期。GatewayViewModel 驱动页面快照与前台刷新，GatewayReader 在本地执行器中读取展示数据，ForegroundSync 负责触发已有同步链路。页面拿不到设备密钥。测试短信草稿仅驻留内存，恢复页面不会自动提交。
 
 当前通知使用独立 push 模块，在收件事务中写入持久 outbox，异步投递 Web Push，不在收件路由中调用外部服务；Telegram 尚未实现。远程发件使用 commands 模块，实现领取/取消/过期和结果语义；不把 receive 的去重直接套到蜂窝 exactly-once。只有确有第二个消费者时才提取共享模块，不提前建立空泛的插件框架。
 

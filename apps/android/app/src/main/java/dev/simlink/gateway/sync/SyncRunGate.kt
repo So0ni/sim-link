@@ -7,6 +7,10 @@ internal object SyncRunGate {
     private val active = AtomicBoolean(false)
     fun run(work: () -> Boolean): Boolean {
         if (!active.compareAndSet(false, true)) return true
-        return try { work() } finally { active.set(false) }
+        return try {
+            work()
+        } finally {
+            active.set(false)
+        }
     }
 }

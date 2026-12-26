@@ -1,0 +1,142 @@
+/* Production shell and account access */
+.brand {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--textPrimary);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.brand img {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.mobile-brand .brand {
+  gap: 6px;
+}
+.mobile-brand img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+.live-shell {
+  min-height: 0;
+}
+.live-shell .sidebar {
+  overflow-y: auto;
+}
+.live-shell .wordmark {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  font-size: 22px;
+}
+.live-shell .sidebar nav a {
+  min-height: 52px;
+  gap: 14px;
+}
+.live-shell .sidebar nav a.active {
+  background: var(--background);
+  box-shadow: 0 1px 5px #17203312;
+}
+.live-shell .host {
+  display: block;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--borderSubtle);
+  padding: 16px 8px 0;
+}
+.live-shell :is(summary, select):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.live-shell summary {
+  min-height: 44px;
+  cursor: pointer;
+  align-content: center;
+}
+.live-shell .field-help {
+  margin: 0;
+  line-height: 1.65;
+}
+.live-shell .live-error,
+.live-card .error {
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 14px;
+  background: var(--dangerSurface);
+  color: var(--dangerText);
+}
+.live-form input {
+  min-height: 48px;
+}
+.login-screen .wordmark {
+  display: flex;
+}
+.login-screen .brand img {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+.login-screen h1 {
+  margin: 20px 0 0;
+}
+.login-screen .muted {
+  margin-bottom: 16px;
+}
+.login-screen label {
+  font-weight: 600;
+  font-size: 14px;
+}
+.login-screen .error:empty,
+.copy-feedback:empty,
+.push-actions:empty {
+  display: none;
+}
+.login-screen .auth-hint {
+  margin: 8px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.login-screen .field-help {
+  margin: 0;
+  text-align: center;
+}
+.password-field {
+  position: relative;
+}
+.password-field input {
+  min-height: 52px;
+  padding-right: 52px;
+}
+.password-field button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  color: var(--textSecondary);
+}
+@media (min-width: 600px) {
+  .login-screen {
+    background: var(--surfaceSubtle);
+  }
+  .login-screen .auth-card {
+    padding: 40px;
+    max-width: 480px;
+    background: white;
+    border-radius: 24px;
+    box-shadow: 0 8px 40px #1720330c;
+    border: 1px solid var(--borderSubtle);
+  }
+}
+@media (min-width: 800px) and (max-width: 1099px) {
+  .live-shell .host {
+    display: none;
+  }
+  .live-shell .brand {
+    font-size: 0;
+    margin-inline: auto;
+    gap: 0;
+  }
+}

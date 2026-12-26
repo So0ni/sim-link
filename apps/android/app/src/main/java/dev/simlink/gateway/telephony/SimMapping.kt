@@ -14,8 +14,7 @@ data class SimMapping(
     val recoveryId: String? = null,
     val sendAfter: Long = 0
 ) {
-    fun permitsCommand(createdAt: Long): Boolean =
-        missingSince == null && recoveryId == null && createdAt > sendAfter
+    fun permitsCommand(createdAt: Long): Boolean = missingSince == null && recoveryId == null && createdAt > sendAfter
 }
 
 internal const val SIM_GRACE_MS = 120_000L
@@ -35,18 +34,22 @@ fun reconcileSims(
                 prior.subscriptionId == observation.subscriptionId && prior.slotIndex == observation.slotIndex &&
                 (prior.carrierId == null || observation.carrierId == null || prior.carrierId == observation.carrierId)
         }
-        if (old == null) SimMapping(newKey(), observation)
-        else old.copy(
-            // carrierName is localized, may be blank during registration and is not an identity.
-            observation = observation.copy(carrierId = observation.carrierId ?: old.observation.carrierId),
-            missingSince = null,
-            recoveryId = if (old.missingSince != null) newKey() else old.recoveryId
-        )
+        if (old == null) {
+            SimMapping(newKey(), observation)
+        } else {
+            old.copy(
+                // carrierName is localized, may be blank during registration and is not an identity.
+                observation = observation.copy(carrierId = observation.carrierId ?: old.observation.carrierId),
+                missingSince = null,
+                recoveryId = if (old.missingSince != null) newKey() else old.recoveryId
+            )
+        }
     }
     val missing = previous.mapNotNull { row ->
         // A subscription or slot already taken by a different mapping is a replacement, not a gap.
-        if (current.any { it.subscriptionId == row.observation.subscriptionId || it.slotIndex == row.observation.slotIndex })
+        if (current.any { it.subscriptionId == row.observation.subscriptionId || it.slotIndex == row.observation.slotIndex }) {
             return@mapNotNull null
+        }
         val since = row.missingSince
         when {
             since == null -> row.copy(missingSince = now)

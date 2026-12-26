@@ -1,8 +1,5 @@
 package dev.simlink.gateway.telephony
 
-import dev.simlink.gateway.SentReceiver
-import dev.simlink.gateway.data.MessageStore
-
 import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
@@ -11,6 +8,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
+import dev.simlink.gateway.SentReceiver
+import dev.simlink.gateway.data.MessageStore
 import java.util.UUID
 
 object SmsSender {
@@ -30,13 +29,20 @@ object SmsSender {
         check(parts.size in 1..32)
         check(store.insert(id, address, body, subId, System.currentTimeMillis(), true, parts.size)) { "发件已记录，禁止重复提交" }
         try {
-            val sent = ArrayList(parts.indices.map { i ->
-                PendingIntent.getBroadcast(context, 0,
-                    Intent(context, SentReceiver::class.java).apply {
-                        data = Uri.parse("simlink://sent/$id/$i")
-                        putExtra("message_id", id); putExtra("part_index", i)
-                    }, PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE)
-            })
+            val sent = ArrayList(
+                parts.indices.map { i ->
+                    PendingIntent.getBroadcast(
+                        context,
+                        0,
+                        Intent(context, SentReceiver::class.java).apply {
+                            data = Uri.parse("simlink://sent/$id/$i")
+                            putExtra("message_id", id)
+                            putExtra("part_index", i)
+                        },
+                        PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                }
+            )
             check(beforeSubmit()) { "执行条件已改变" }
             manager.sendMultipartTextMessage(address, null, parts, sent, null)
         } catch (_: Exception) {

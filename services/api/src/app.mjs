@@ -1,9 +1,9 @@
+import { registerApiRoutes } from "./routes.mjs";
+import metadata from "../package.json" with { type: "json" };
 import { createCallsService } from "./modules/calls/service.mjs";
-import { registerCallsRoutes } from "./modules/calls/routes.mjs";
 import { trustedProxies } from "./platform/trusted-proxies.mjs";
 import { createLoginLimit } from "./modules/auth/login-limit.mjs";
-import { createPushService } from './modules/push/service.mjs';
-import { registerPushRoutes } from './modules/push/routes.mjs';
+import { createPushService } from "./modules/push/service.mjs";
 import Fastify from "fastify";
 import { resolve, join } from "node:path";
 import { accessSync } from "node:fs";
@@ -12,17 +12,12 @@ import { configureHttp } from "./platform/http.mjs";
 import { createRateLimit } from "./platform/rate-limit.mjs";
 import { createAuthService } from "./modules/auth/service.mjs";
 import { createSessionPolicy } from "./modules/auth/http-policy.mjs";
-import { registerAuthRoutes } from "./modules/auth/routes.mjs";
 import { createDeviceService } from "./modules/devices/service.mjs";
-import { registerDeviceRoutes } from "./modules/devices/routes.mjs";
 import { createInboxService } from "./modules/inbox/service.mjs";
-import { registerInboxRoutes } from "./modules/inbox/routes.mjs";
 
 import { createSimService } from "./modules/sims/service.mjs";
-import { registerSimRoutes } from "./modules/sims/routes.mjs";
 
-import { createCommandService } from './modules/commands/service.mjs';
-import { registerCommandRoutes } from './modules/commands/routes.mjs';
+import { createCommandService } from "./modules/commands/service.mjs";
 
 // Composition root: lifecycle and wiring only. Business modules do not import this file.
 export function createApp({
@@ -43,13 +38,10 @@ export function createApp({
     !(
       url.protocol === "http:" &&
       (insecureHttp ||
-        (insecureLocal &&
-          ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
+        (insecureLocal && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
     )
   ) {
-    throw new Error(
-      "HTTPS is required unless HTTP development is explicitly enabled",
-    );
+    throw new Error("HTTPS is required unless HTTP development is explicitly enabled");
   }
   const staticRoot = webRoot ? resolve(webRoot) : null;
   if (staticRoot) accessSync(join(staticRoot, "index.html"));
@@ -67,34 +59,36 @@ export function createApp({
   const auth = createAuthService(db, now);
   const push = createPushService(db, now, origin, pushSender);
   const rate = createRateLimit(db, now);
+  const commands = createCommandService(db, now);
   const dependencies = {
     loginLimit: createLoginLimit(db, now, rate),
     push,
     auth,
     sessions: createSessionPolicy(auth, origin),
     rate,
-    devices: createDeviceService(db, now, origin),
+    devices: createDeviceService(db, now, origin, commands.deviceRevoked),
     calls: createCallsService(db, now, push.enqueueCall),
     inbox: createInboxService(db, now, push.enqueueMessage),
-    sims: createSimService(db, now),
-    commands: createCommandService(db, now),
+    sims: createSimService(db, now, commands.inventoryChanged),
+    commands,
   };
   let expiryTimer, pushTimer;
   app.addHook("onReady", async () => {
     dependencies.commands.expire();
     expiryTimer = setInterval(() => dependencies.commands.expire(), 30000);
     expiryTimer.unref();
-    pushTimer = setInterval(() => { void push.drain().catch(() => app.log.error('Push queue processing failed')); }, 5000);
+    pushTimer = setInterval(() => {
+      void push.drain().catch(() => app.log.error("Push queue processing failed"));
+    }, 5000);
     pushTimer.unref();
   });
-  app.addHook("onClose", async () => { clearInterval(expiryTimer); clearInterval(pushTimer); await push.stop(); db.close(); });
-  registerPushRoutes(app, dependencies);
-  registerAuthRoutes(app, dependencies);
-  registerDeviceRoutes(app, dependencies);
-  registerInboxRoutes(app, dependencies);
-  registerCallsRoutes(app, dependencies);
-  registerSimRoutes(app, dependencies);
-  registerCommandRoutes(app, dependencies);
+  app.addHook("onClose", async () => {
+    clearInterval(expiryTimer);
+    clearInterval(pushTimer);
+    await push.stop();
+    db.close();
+  });
+  registerApiRoutes(app, dependencies);
   app.get("/healthz", async () => {
     db.prepare("SELECT 1").get();
     return { status: "ok" };
@@ -102,9 +96,20 @@ export function createApp({
   app.get("/.well-known/sim-gateway", async () => ({
     name: "SIMLink",
     apiVersion: 1,
-    serverVersion: "0.1.0",
+    serverVersion: metadata.version,
     serverId: dependencies.devices.serverId,
-    capabilities: ["sms.receive", "device.heartbeat", "device.unpair", "sim.inventory", "sim.number.v1", "sim.history.v1", "device.identity", "sms.send.v1", "calls.receive.v1"],
+    capabilities: [
+      "sms.receive",
+      "device.heartbeat",
+      "device.unpair",
+      "sim.inventory",
+      "sim.number.v1",
+      "sim.history.v1",
+      "device.identity",
+      "sms.send.v1",
+      "calls.receive.v1",
+      "push.notifications.status.v1",
+    ],
   }));
   return app;
 }
