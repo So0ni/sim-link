@@ -25,11 +25,13 @@ npm run check
 npm --prefix services/api run test:compose
 # Android 需先按模块 README 配好 JDK 与 SDK
 gateways/android/gradlew -p gateways/android ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+apps/android/gradlew -p apps/android ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
 python3 scripts/check-public-repo.py
 ```
 
-4. UI 变化检查窄屏、桌面、键盘与错误状态；只将明确虚构且人工复核过的公开截图放入 `docs/images/`。
-5. 在 PR 中说明完成的验证及缺口。模拟器、单测、编译通过均不能替代真实蜂窝或手机系统通知验收。
+4. iOS 需 macOS、Xcode 26 和 XcodeGen，按 [iOS 说明](apps/ios/README.md) 生成工程并运行模拟器测试。
+5. UI 变化检查窄屏、桌面、键盘与错误状态；只将明确虚构且人工复核过的公开截图放入 `docs/images/`。
+6. 在 PR 中说明完成的验证及缺口。模拟器、单测、编译通过均不能替代真实蜂窝或手机系统通知验收。
 
 本地 QA 截图目录、私有运维档案和交接文件默认忽略。不要用 `git add -f` 绕过此边界。
 

@@ -1,0 +1,10 @@
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+.build/
+*.mobileprovision
+*.p8
+*.p12
+*.xcuserstate
+*.xcuserdatad/
+Sources/Assets.xcassets/AppIcon.appiconset/SIMLink.png

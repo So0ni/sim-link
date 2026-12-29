@@ -1,15 +1,6 @@
+import type { Call, CallStatus } from "../../shared/api/contract.generated.ts";
+export type { Call, CallStatus };
 import type { ApiClient } from "../../shared/api/client.ts";
-import type { Call } from "../../shared/api/contract.generated.ts";
-export type { Call };
-export type CallStatus = {
-  deviceId: string;
-  name: string;
-  enabled: number | null;
-  permission: number | null;
-  checkedAt: number | null;
-  pending: number | null;
-  reportedAt: number | null;
-};
 export const outcomeLabel: Record<Call["outcome"], string> = {
   incoming: "已接来电",
   missed: "未接来电",

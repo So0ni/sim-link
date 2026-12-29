@@ -82,6 +82,9 @@ export function createAuthService(db, now) {
 // Coarse labels only: never store raw User-Agent or pretend it identifies hardware.
 export function sessionName(value) {
   const ua = String(value).slice(0, 1024);
+  // A coarse client label only. Never use the claimed platform for authorization.
+  const native = /^SIMLink\/\d+\.\d+\.\d+ \((iPhone|iPad|Android)\)$/.exec(ua);
+  if (native) return native[1] + " · SIMLink";
   const platform = /iPhone/i.test(ua)
     ? "iPhone"
     : /iPad/i.test(ua)

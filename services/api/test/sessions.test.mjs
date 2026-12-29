@@ -60,7 +60,7 @@ test('v8 sessions migrate without invented login dates; resume persists and neve
   await initializeAdmin(db,password);
   let stamp=100000;let auth=createAuthService(db,()=>stamp);
   const raw=await auth.login(password,'Firefox/130');
-  db.exec('ALTER TABLE push_subscriptions DROP COLUMN preview_length; ALTER TABLE push_jobs DROP COLUMN accepted_at; ALTER TABLE push_jobs DROP COLUMN worker_received_at; ALTER TABLE push_jobs DROP COLUMN notification_shown_at; DROP TABLE session_details; DROP TABLE sim_history; DROP TABLE calls; DROP TABLE call_status; PRAGMA user_version=8;');db.close();
+  db.exec('DROP TABLE IF EXISTS native_jobs; DROP TABLE IF EXISTS native_subscriptions; ALTER TABLE push_subscriptions DROP COLUMN preview_length; ALTER TABLE push_jobs DROP COLUMN accepted_at; ALTER TABLE push_jobs DROP COLUMN worker_received_at; ALTER TABLE push_jobs DROP COLUMN notification_shown_at; DROP TABLE session_details; DROP TABLE sim_history; DROP TABLE calls; DROP TABLE call_status; PRAGMA user_version=8;');db.close();
   db=openStore(path);auth=createAuthService(db,()=>stamp);
   const session=auth.read(raw);
   assert.equal(auth.list(session.id)[0].createdAt,null);
@@ -76,6 +76,9 @@ test('v8 sessions migrate without invented login dates; resume persists and neve
 });
 
 test('device descriptions use coarse names instead of storing arbitrary User-Agent data',()=>{
+  assert.equal(sessionName('SIMLink/0.8.0 (iPhone)'),'iPhone · SIMLink');
+  assert.equal(sessionName('SIMLink/0.8.1 (Android)'),'Android · SIMLink');
+  assert.equal(sessionName('SIMLink/0.8.0 (private device)'),'未知系统 · 浏览器');
   assert.equal(sessionName('personal-device-secret <script>'),'未知系统 · 浏览器');
   assert.equal(sessionName('Mozilla (Android) Chrome/130 EdgA/130'),'Android · Edge');
 });

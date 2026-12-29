@@ -5,6 +5,11 @@
 ## 当前目录与依赖
 
 ```text
+gateways/android/          # Android SIM 网关，独占蜂窝收发和来电采集职责
+apps/android/              # 随身 Android 原生客户端
+apps/ios/                  # SwiftUI iPhone 客户端
+packages/contracts/        # 生成的 API v1 规范和移动端共享测试样本
+
 apps/web/src/
   main.tsx                 # 构建入口、tokens、生产/演示选择
   app/                     # 导航、会话门禁、页面装配
@@ -42,6 +47,14 @@ Web：`app → features → shared`。功能模型不访问 DOM/fetch/localStora
 后端：`server → app → routes → service → platform`。route 负责 HTTP 参数、鉴权、响应；service 拥有业务规则、SQL 和事务。发件命令的写入集中于 commands/repository。设备撤销与 SIM 报告在各自事务中调用 app 注入的生命周期函数，先检查过期，再处理撤销或换卡。任一写入失败时整个事务回滚。其他模块的简单查询保留在所属 service。所有表结构迁移由 platform/store 统一排序执行，功能模块仅修改自己拥有的状态。
 
 模块依赖通过 app 显式注入（数据库、时钟、服务和会话策略），不使用全局服务定位器。inbox 通过设备服务验证凭证，不直接查询 devices 表；设备模块不读取 sessions 表。通用 token/hash/scrypt 工具属于 platform，不能为了复用随机数而依赖管理员初始化逻辑。平台层不得反向导入业务模块。
+
+## 原生客户端
+
+两款使用端与浏览器共用 `/api/v1` 的管理员会话、阅读版本和命令编号。网关独立持有设备凭证。客户端不请求本机读取短信、读取通话记录或发送蜂窝短信的权限。设备注销与网关解绑是分开的操作。
+
+iOS 使用 SwiftUI、URLSession、Keychain 和 SwiftData。Android 客户端使用 Kotlin、原生 View、ViewModel、OkHttp 与 Android Keystore。两端拒绝将凭证跟随重定向发送到其他站点。每次发件先保存原请求编号，再发送命令。提交结果不确定时，用户可以找回并核对原请求，不能在后台生成另一条指令。
+
+两端解码器均加载 [同一组虚构响应](../packages/contracts/fixtures/mobile.json) 运行测试。覆盖同一号码使用不同卡、旧版消息缺少 simKey、空来电号码以及包含未知分段的发件结果。根目录契约测试同时验证这些字段与 OpenAPI 一致。
 
 ## 真实功能与原型隔离
 

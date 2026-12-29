@@ -15,7 +15,7 @@ secret_patterns = [
     re.compile(rb"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{50,}|AKIA[0-9A-Z]{16}|xox[baprs]-[0-9A-Za-z-]{20,})\b"),
 ]
 local_dirs = (".local/", "docs/qa/", "design/qa/", "apps/web/qa/", "services/api/data/", "services/api/backups/")
-private_files = re.compile(r"(?i)(?:^handoff(?:-.*)?\.md$|^\.env(?:\..*)?$|\.(?:jks|keystore|pem|key|sqlite(?:3)?(?:-wal|-shm)?|db(?:-wal|-shm)?|apk|aab)$|login\.txt$)")
+private_files = re.compile(r"(?i)(?:^handoff(?:-.*)?\.md$|^\.env(?:\..*)?$|\.(?:jks|keystore|pem|key|p8|p12|mobileprovision|sqlite(?:3)?(?:-wal|-shm)?|db(?:-wal|-shm)?|apk|aab)$|(?:google-services|.*service-account.*)\.json$|login\.txt$)")
 link_pattern = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)|<img\b[^>]*\bsrc=[\"']([^\"']+)")
 for name in sorted(tracked):
     path = ROOT / name

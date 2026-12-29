@@ -1,23 +1,6 @@
 import type { ApiClient } from "../../shared/api/client.ts";
-export type Device = {
-  sendCapability?: number;
-  sendCapabilityAt?: number | null;
-  id: string;
-  name: string;
-  createdAt: number;
-  revokedAt: number | null;
-  lastSeenAt?: number | null;
-  presence?: "online" | "offline" | "unknown";
-  serverTime?: number;
-  inventoryStatus?: "available" | "permission_required" | "unavailable" | null;
-  inventoryAt?: number | null;
-};
-export type Pairing = {
-  pairingToken: string;
-  expiresAt: number;
-  server: string;
-  apiVersion: number;
-};
+import type { Device, Pairing } from "../../shared/api/contract.generated.ts";
+export type { Device, Pairing };
 export const listDevices = (api: ApiClient, signal?: AbortSignal) =>
   api.request<{ devices: Device[] }>("/devices", { signal });
 export const createPairing = (api: ApiClient) =>

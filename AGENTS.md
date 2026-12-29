@@ -2,7 +2,7 @@
 
 ## 项目与范围
 
-SIMLink 是开源、自托管的远程 SIM 工具：Android 留守端收发短信并同步可选的新来电记录，后端存储和路由事件，Web/PWA 提供日常访问。优先低维护成本与可靠短信闭环。默认单管理员、单体后端；不自行扩展微服务、旧 Android 兼容、MMS/RCS 或电话音频桥接。
+SIMLink 是开源、自托管的远程 SIM 工具：Android 留守端收发短信并同步可选的新来电记录，后端存储和路由事件，iOS、Android 客户端和 Web/PWA 提供日常访问。优先低维护成本与可靠短信闭环。默认单管理员、单体后端；不自行扩展微服务、旧 Android 兼容、MMS/RCS 或电话音频桥接。
 
 开始工作时结合 docs/PLAN.md、验收记录和实际文件判断工程状态，不把规划或设计稿当成已实现的功能。
 
@@ -12,6 +12,7 @@ SIMLink 是开源、自托管的远程 SIM 工具：Android 留守端收发短�
 - `gateways/android/`：留守端。修改前读取 [Android 约定](gateways/android/AGENTS.md)。
 - `design/`：设计资产、tokens、组件规格。修改前读取 [设计约定](design/AGENTS.md)。
 - `docs/`：产品范围和行为规格。
+- `apps/android/` 和 `apps/ios/`：与网关独立的原生客户端。使用 API v1 会话，禁止持有网关的设备凭证。参见两端 README。
 - `apps/web/`：React + TypeScript PWA 与隔离的设计原型。修改前读取 [Web 约定](apps/web/AGENTS.md)，运行命令见模块 README。
 
 修改任何目录前检查路径上的子 AGENTS.md；从根目录启动也要主动读取相关模块约定。子文件只补充本模块差异，不复制根文件。新增目录只有存在独立规则时才增加子文件。

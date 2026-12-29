@@ -1,0 +1,125 @@
+{
+  "devices": [
+    {
+      "id": "83c1681b-6271-4733-b76e-c6bd1061e618",
+      "name": "留守手机",
+      "createdAt": 1788513300000,
+      "revokedAt": null,
+      "lastSeenAt": 1788513480000,
+      "inventoryStatus": "available",
+      "inventoryAt": 1788513480000,
+      "sendCapability": 1,
+      "sendCapabilityAt": 1788513480000,
+      "presence": "online",
+      "serverTime": 1788513480000
+    }
+  ],
+  "sims": [
+    {
+      "id": "35139312-dc9e-4462-a035-f46f9a0faea8",
+      "deviceId": "83c1681b-6271-4733-b76e-c6bd1061e618",
+      "simKey": "b1c65201-364a-4400-9ae3-f560b96c1b8d",
+      "subscriptionId": 2,
+      "slotIndex": 0,
+      "carrier": "模拟运营商",
+      "name": "",
+      "phoneNumber": "",
+      "state": "active",
+      "reportedAt": 1788513480000,
+      "historyTargetId": null
+    },
+    {
+      "id": "b32aaa3d-6d2b-4af7-9c4c-d30dcc260a0c",
+      "deviceId": "83c1681b-6271-4733-b76e-c6bd1061e618",
+      "simKey": "788ff201-85f3-4762-9c91-ff3b9feb0332",
+      "subscriptionId": 3,
+      "slotIndex": 1,
+      "carrier": "模拟运营商",
+      "name": "",
+      "phoneNumber": "",
+      "state": "inactive",
+      "reportedAt": 1788513300000,
+      "historyTargetId": "35139312-dc9e-4462-a035-f46f9a0faea8"
+    }
+  ],
+  "messages": [
+    {
+      "sequence": 1,
+      "deviceId": "83c1681b-6271-4733-b76e-c6bd1061e618",
+      "eventId": "in-0",
+      "sender": "+1 (202) 555-0108",
+      "body": "周末一起去看展吗？",
+      "subscriptionId": 2,
+      "simKey": "b1c65201-364a-4400-9ae3-f560b96c1b8d",
+      "receivedAt": 1788513300000,
+      "syncedAt": 1788513300000,
+      "isRead": false,
+      "readVersion": 0
+    },
+    {
+      "sequence": 2,
+      "deviceId": "83c1681b-6271-4733-b76e-c6bd1061e618",
+      "eventId": "in-1",
+      "sender": "+1 (202) 555-0108",
+      "body": "书已经寄出啦。",
+      "subscriptionId": 3,
+      "simKey": "788ff201-85f3-4762-9c91-ff3b9feb0332",
+      "receivedAt": 1788513360000,
+      "syncedAt": 1788513360000,
+      "isRead": true,
+      "readVersion": 1
+    },
+    {
+      "sequence": 3,
+      "deviceId": "83c1681b-6271-4733-b76e-c6bd1061e618",
+      "eventId": "in-2",
+      "sender": "+1 (202) 555-0108",
+      "body": "这是一条旧版短信",
+      "subscriptionId": 3,
+      "receivedAt": 1788513420000,
+      "syncedAt": 1788513420000,
+      "isRead": false,
+      "readVersion": 0
+    }
+  ],
+  "calls": [
+    {
+      "sequence": 1,
+      "deviceId": "83c1681b-6271-4733-b76e-c6bd1061e618",
+      "eventId": "call",
+      "number": null,
+      "outcome": "missed",
+      "startedAt": 1788513480000,
+      "durationSeconds": 0,
+      "simKey": null,
+      "syncedAt": 1788513480000,
+      "viewedAt": null
+    }
+  ],
+  "commands": [
+    {
+      "id": "32490187-a3b9-40e0-b21a-a25c7dd9ee5d",
+      "requestId": "ee96e8d6-28d0-4380-8467-94e8e60dad11",
+      "deviceId": "83c1681b-6271-4733-b76e-c6bd1061e618",
+      "simId": "35139312-dc9e-4462-a035-f46f9a0faea8",
+      "simKey": "b1c65201-364a-4400-9ae3-f560b96c1b8d",
+      "subscriptionId": 2,
+      "slotIndex": 0,
+      "recipient": "+12025550108",
+      "body": "周六上午见。",
+      "createdAt": 1788513480000,
+      "expiresAt": 1788517080000,
+      "claimRequestId": "7074c171-e09c-440c-a752-58d61d9b2a18",
+      "claimedAt": 1788513480000,
+      "reportedAt": 1788513480000,
+      "serverTime": 1788513480000,
+      "state": "unknown",
+      "reason": null,
+      "parts": [
+        -1,
+        null
+      ],
+      "interrupted": false
+    }
+  ]
+}

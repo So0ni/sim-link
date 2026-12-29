@@ -12,11 +12,19 @@ test("release versions match the API contract", () => {
     const pkg = JSON.parse(readFileSync(new URL("../../" + file, import.meta.url)));
     assert.equal(pkg.version, spec.info.version);
   }
-  const android = readFileSync(
-    new URL("../../gateways/android/app/build.gradle.kts", import.meta.url),
-    "utf8",
-  );
-  assert.equal(android.match(/versionName\s*=\s*"([^"]+)"/)?.[1], spec.info.version);
+  for (const [module, appId] of [
+    ["gateways/android", "dev.simlink.gateway"],
+    ["apps/android", "dev.simlink.client"],
+  ]) {
+    const gradle = readFileSync(
+      new URL("../../" + module + "/app/build.gradle.kts", import.meta.url),
+      "utf8",
+    );
+    assert.equal(gradle.match(/versionName\s*=\s*"([^"]+)"/)?.[1], spec.info.version);
+    assert.equal(gradle.match(/applicationId\s*=\s*"([^"]+)"/)?.[1], appId);
+  }
+  const project = readFileSync(new URL("../../apps/ios/project.yml", import.meta.url), "utf8");
+  assert.equal(project.match(/MARKETING_VERSION:\s*"([^"]+)"/)?.[1], spec.info.version);
 });
 
 test("live v1 responses match generated models through pairing, sync and a send", async (t) => {
@@ -45,6 +53,9 @@ test("live v1 responses match generated models through pairing, sync and a send"
     cookie: login.headers["set-cookie"].split(";")[0],
     "x-csrf-token": login.data.csrfToken,
   };
+  await request("/auth/session", "GET", web);
+  await request("/auth/resume", "POST", web);
+  await request("/auth/sessions", "GET", web);
   const { data: invite } = await request("/pairings", "POST", web);
   const { data: phone } = await request(
     "/device/pair",
@@ -53,6 +64,9 @@ test("live v1 responses match generated models through pairing, sync and a send"
     { pairingToken: invite.pairingToken, name: "Fictional", apiVersion: 1 },
   );
   const device = { authorization: "Bearer " + phone.deviceToken };
+  await request("/devices", "GET", web);
+  await request("/devices/recoverable", "GET", web);
+  await request("/calls/status", "GET", web);
   const key = randomUUID();
   await request("/device/sims", "POST", device, {
     status: "available",
@@ -70,6 +84,12 @@ test("live v1 responses match generated models through pairing, sync and a send"
     subscriptionId: null,
   });
   assert.equal((await request("/messages", "GET", web)).data.messages.length, 1);
+  await request("/messages/reading", "PATCH", web, {
+    messages: [{ sequence: 1, readVersion: 0 }],
+    isRead: true,
+  });
+  await request("/messages/reading", "GET", web);
+  await request("/messages/summary", "GET", web);
   await request("/device/calls", "POST", device, {
     eventId: "call",
     number: null,
@@ -82,6 +102,7 @@ test("live v1 responses match generated models through pairing, sync and a send"
     data: { calls },
   } = await request("/calls", "GET", web);
   await request("/calls/{id}", "GET", web, undefined, calls[0].sequence);
+  await request("/calls/{id}/view", "POST", web, undefined, calls[0].sequence);
   await request("/push/notifications/status", "POST", web, { tags: ["message:1"] });
   await request("/device/send-capability", "POST", device, { enabled: true });
   const requestId = randomUUID(),
@@ -106,4 +127,16 @@ test("live v1 responses match generated models through pairing, sync and a send"
     command.id,
   );
   assert.equal((await request("/commands", "GET", web)).data.commands[0].state, "unknown");
+});
+test("native client decoding fixtures match API v1 response schemas", () => {
+  const payload = JSON.parse(
+    readFileSync(new URL("../../packages/contracts/fixtures/mobile.json", import.meta.url)),
+  );
+  const ajv = new Ajv2020({ strict: false });
+  for (const name of ["messages", "commands", "sims", "calls", "devices"]) {
+    const reply = spec.paths["/" + name].get.responses[200].content["application/json"].schema;
+    const validate = ajv.compile({ components: spec.components, ...reply.properties[name] });
+    assert.ok(payload[name].length);
+    assert.ok(validate(payload[name]), name + " " + ajv.errorsText(validate.errors));
+  }
 });

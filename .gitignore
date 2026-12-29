@@ -35,3 +35,11 @@ Thumbs.db
 
 # Root development tooling
 /node_modules/
+
+# Mobile build and signing configuration is local to an installation.
+/apps/android/**/google-services.json
+/apps/ios/**/*.mobileprovision
+/apps/ios/**/*.p12
+*.p8
+*.p12
+*service-account*.json

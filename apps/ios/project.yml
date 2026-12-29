@@ -1,0 +1,54 @@
+name: SIMLink
+options:
+  preGenCommand: "sips -z 1024 1024 ../web/public/icons/icon-512.png --out Sources/Assets.xcassets/AppIcon.appiconset/SIMLink.png"
+  bundleIdPrefix: dev.simlink
+  deploymentTarget:
+    iOS: "26.0"
+  developmentLanguage: zh-Hans
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.8.0"
+    CURRENT_PROJECT_VERSION: 1
+    TARGETED_DEVICE_FAMILY: "1"
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_STYLE: Automatic
+targets:
+  SIMLink:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.simlink.client
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: SIMLink
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: 仅连接你指定的自托管 SIMLink 服务。
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        SUPPORTS_MACCATALYST: NO
+  SIMLinkTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+      - path: ../../packages/contracts/fixtures/mobile.json
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.simlink.client.tests
+    dependencies:
+      - target: SIMLink
+schemes:
+  SIMLink:
+    build:
+      targets:
+        SIMLink: all
+    test:
+      targets:
+        - SIMLinkTests

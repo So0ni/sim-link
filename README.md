@@ -1,13 +1,24 @@
 # SIMLink
 
-自托管的远程 SIM 工具。Android 留守手机收发短信、同步新来电记录，单体服务存储与转发事件，Web/PWA 提供日常访问。
+自托管的远程 SIM 工具。Android 留守手机收发短信、同步新来电记录，单体服务存储与转发事件。可以使用 iPhone、Android 客户端或 Web/PWA 访问同一个收件箱。
 
-**0.7.1 · Alpha** 核心收件已有单台真机验证；新来电同步已完成模拟器验证并安装真机，真实来电、远程发件、手机 Web Push 和长期后台运行仍有待验收项目。不要将它作为唯一的短信接收或紧急通信方式。
+**0.8.0 · Alpha** 核心收件已有单台真机验证；新来电同步已完成模拟器验证并安装真机，真实来电、远程发件、手机 Web Push 和长期后台运行仍有待验收项目。不要将它作为唯一的短信接收或紧急通信方式。
+
+## 选择安装包
+
+| 使用位置 | 安装哪个应用 | 用途 |
+| --- | --- | --- |
+| 插 SIM 卡的留守手机 | [SIMLink Gateway](gateways/android/README.md) · Android 14+ | 配对网关，收取和发送蜂窝短信，可选同步新来电 |
+| 随身 Android 手机 | [SIMLink](apps/android/README.md) · Android 14+ | 登录服务器，管理收件箱、会话、来电和网关 |
+| 随身 iPhone | [SIMLink](apps/ios/README.md) · iOS 26+ | SwiftUI 与系统液态玻璃界面，用 Xcode 构建 |
+| 桌面或移动浏览器 | [SIMLink Web](apps/web/README.md) | 直接打开服务器的 HTTPS 地址，支持安装为 PWA |
+
+网关保留原包名 `dev.simlink.gateway`。Android 客户端使用 `dev.simlink.client`，两者可以同时安装。客户端使用服务器地址和管理员密码登录，配对码只给留守网关使用。
 
 ## 已实现
 
 - Android 新短信持久化、断网补传和幂等同步；按设备和 SIM 区分来源。
-- Web/PWA 收件列表、SIM 筛选、已读/未读及跨浏览器同步。
+- 原生客户端与 Web/PWA 共用短信和来电记录，支持 SIM 筛选、搜索、已读同步、新建短信和原卡回复。
 - 持久登录、近期视图缓存、安装与更新入口。
 - 指定 SIM 远程发件，排队一小时，未领取超时取消；结果未知不自动重发。
 - Web Push 默认关闭。授权后默认仅显示发件人，正文预览可选。阅读或点击后尝试清除对应的系统通知，具体支持情况见 [PWA 说明](docs/PWA.md)。
@@ -16,7 +27,7 @@
 - 新来电记录：已接、未接、拒接、拦截；支持复制号码及打开当前设备拨号器确认回拨，与短信复用同一 SIM 名称，系统无法识别归属时显示未知。
 - 私密未接来电提醒复用 Web Push，不包含号码。
 
-不包含 MMS/RCS、通话音频、原生 iOS 客户端、多租户或验证码提取。Telegram、设备失联提醒尚未实现。
+不包含 MMS/RCS、通话音频、多租户或验证码提取。Telegram、设备失联提醒尚未实现。
 
 ## 界面
 
@@ -50,15 +61,15 @@ unset simlink_password
 
 打开自己的 HTTPS 地址登录，然后进入「设备」创建一次性配对凭证。没有默认密码或公开注册。详细配置、macOS 输入方式、小内存服务器部署和备份见 [后端说明](services/api/README.md)。
 
-### 从 0.6.0 升级
+### 从旧版升级
 
 先备份数据卷，沿用原有配置和数据卷重新构建并启动服务。打开 Web 后接受更新，或关闭全部旧标签页再打开。Android 可以稍后用同一签名覆盖安装。无需重新配对或清库。旧服务端可配合新版 Web 执行本机已读清理，跨设备通知核对需要新版服务端。
 
-## Android 安装与配对
+## Android 留守网关安装与配对
 
 要求 Android 14+。当前尚未提供正式签名的发行 APK；请按 [Android 构建说明](gateways/android/README.md) 本地构建并安装 Debug APK，或按 [发布说明](docs/RELEASING.md) 配置自己的 Release 签名。
 
-1. 打开 Android 应用的服务器连接入口，扫描或输入 Web 生成的配对凭证，核对域名后确认。
+1. 打开 SIMLink Gateway 的服务器连接入口，扫描或输入客户端生成的配对凭证，核对域名后确认。
 2. 按需授予接收短信与读取 SIM 权限，使用一条新收到的测试短信验证同步。
 3. 远程发送默认关闭，需在 Android 主动启用并授予发送权限。
 4. 来电同步默认关闭。在 Android「设置 → 来电同步」授予通话记录和电话状态权限，再主动启用；只采集本次启用后开始的来电，不导入历史或补采关闭期间的记录。
@@ -83,12 +94,12 @@ unset simlink_password
 
 - [API / Docker](services/api/README.md)：Node.js、Fastify、SQLite。
 - [Web/PWA](apps/web/README.md)：React、TypeScript、Vite。
-- [Android](gateways/android/README.md)：Kotlin、原生 View、平台短信 API。
+- [Android 网关](gateways/android/README.md)：Kotlin、原生 View、平台短信 API。
 - [架构](docs/ARCHITECTURE.md)、[API 契约](docs/API-V1.md)、[产品行为](docs/UX.md)。
 
 仓库根目录的 `npm run check` 使用 Node.js 24，检查[生成契约](packages/contracts/README.md)、代码格式、API 和 Web。首次运行请按贡献说明安装三处依赖。
 
-开发流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，版本记录见 [CHANGELOG.md](CHANGELOG.md)。仓库配置了 CI；尚未在远程平台实际运行的工作流不能视为已通过。
+开发流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，版本记录见 [CHANGELOG.md](CHANGELOG.md)。CI 分别运行 Web/API、网关、Android 客户端、iOS 模拟器和 Docker 检查。
 
 ## 许可证
 

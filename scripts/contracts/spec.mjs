@@ -55,6 +55,55 @@ const paths = collect();
 const body = (path) => paths[path].post.requestBody.content["application/json"].schema;
 const simInput = body("/device/sims").properties.sims.items;
 const schemas = {
+  Session: model({ id: string, csrfToken: string, expiresAt: integer }),
+  LoginSession: model({
+    id: string,
+    name: string,
+    current: boolean,
+    createdAt: nullable(integer),
+    lastActiveAt: nullable(integer),
+    expiresAt: integer,
+  }),
+  Pairing: model({
+    pairingToken: string,
+    expiresAt: integer,
+    server: string,
+    apiVersion: integer,
+  }),
+  Device: model(
+    {
+      id: string,
+      name: string,
+      createdAt: integer,
+      revokedAt: nullable(integer),
+      lastSeenAt: nullable(integer),
+      presence: { type: "string", enum: ["online", "offline", "unknown"] },
+      serverTime: integer,
+      inventoryStatus: nullable(body("/device/sims").properties.status),
+      inventoryAt: nullable(integer),
+      sendCapability: integer,
+      sendCapabilityAt: nullable(integer),
+    },
+    [
+      "lastSeenAt",
+      "presence",
+      "serverTime",
+      "inventoryStatus",
+      "inventoryAt",
+      "sendCapability",
+      "sendCapabilityAt",
+    ],
+  ),
+  ReadingState: model({ sequence: integer, isRead: boolean, readVersion: integer }),
+  CallStatus: model({
+    deviceId: string,
+    name: string,
+    enabled: nullable(integer),
+    permission: nullable(integer),
+    checkedAt: nullable(integer),
+    pending: nullable(integer),
+    reportedAt: nullable(integer),
+  }),
   SendRequest: body("/commands"),
   SimInput: simInput,
   NumberConfirmation: body("/device/sims/number"),
@@ -141,6 +190,41 @@ const schemas = {
 function reply(path, method, schema) {
   paths[path][method].responses[200].content = json(schema);
 }
+const ok = model({ ok: boolean });
+reply("/auth/login", "post", model({ csrfToken: string }));
+reply("/auth/session", "get", ref("Session"));
+reply("/auth/resume", "post", ok);
+reply("/auth/logout", "post", ok);
+reply("/auth/sessions", "get", model({ sessions: array(ref("LoginSession")) }));
+reply("/auth/sessions/{id}", "delete", ok);
+reply("/devices", "get", model({ devices: array(ref("Device")) }));
+reply(
+  "/devices/recoverable",
+  "get",
+  model({ devices: array(model({ id: string, name: string })) }),
+);
+reply("/devices/{id}", "delete", ok);
+reply("/pairings", "post", ref("Pairing"));
+reply("/devices/{id}/pairing", "post", ref("Pairing"));
+reply(
+  "/messages/reading",
+  "get",
+  model({ states: array(ref("ReadingState")), nextCursor: string }),
+);
+reply(
+  "/messages/reading",
+  "patch",
+  model({ states: array(ref("ReadingState")), conflicts: array(integer) }),
+);
+reply(
+  "/messages/summary",
+  "get",
+  model({ unreadCount: integer, sessionId: string, csrfToken: string }),
+);
+reply("/calls/status", "get", model({ devices: array(ref("CallStatus")) }));
+reply("/calls/{id}/view", "post", ok);
+reply("/sims/{id}", "patch", ok);
+reply("/sims/{id}/history", "patch", ok);
 reply("/push/notifications/status", "post", model({ dismiss: array(string) }));
 reply("/messages", "get", model({ messages: array(ref("ReceivedMessage")), nextCursor: string }));
 reply("/sims", "get", model({ sims: array(ref("Sim")) }));

@@ -1,6 +1,7 @@
 import { updateAppBadge } from "../../pwa/badge.ts";
 import { ApiClient } from "../../shared/api/client.ts";
-export type Session = { id: string; expiresAt: number; csrfToken: string };
+import type { Session } from "../../shared/api/contract.generated.ts";
+export type { Session };
 export type AuthState =
   { status: "restoring" | "guest" | "unavailable" } | { status: "ready"; session: Session };
 export class SessionController {
