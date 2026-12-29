@@ -13,7 +13,7 @@ test("release versions match the API contract", () => {
     assert.equal(pkg.version, spec.info.version);
   }
   const android = readFileSync(
-    new URL("../../apps/android/app/build.gradle.kts", import.meta.url),
+    new URL("../../gateways/android/app/build.gradle.kts", import.meta.url),
     "utf8",
   );
   assert.equal(android.match(/versionName\s*=\s*"([^"]+)"/)?.[1], spec.info.version);

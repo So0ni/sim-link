@@ -68,7 +68,7 @@ Android 的 MainActivity 管理导航和生命周期。GatewayViewModel 驱动�
 
 当前通知使用独立 push 模块，在收件事务中写入持久 outbox，异步投递 Web Push，不在收件路由中调用外部服务；Telegram 尚未实现。远程发件使用 commands 模块，实现领取/取消/过期和结果语义；不把 receive 的去重直接套到蜂窝 exactly-once。只有确有第二个消费者时才提取共享模块，不提前建立空泛的插件框架。
 
-Android 已随 P1 接入分为 ui、connection、sync、telephony、data、platform，根包旧 Activity/Receiver 仅保留稳定组件名。SyncEngine 通过窄接口注入持久化和上传，JVM 可测；SyncRunner 负责 Android/HTTP 适配，JobService 负责调度生命周期。具体语义见 [Android P1](../apps/android/docs/P1-SYNC.md)。配对与上传代码已实现且已本地部署；真实短信端到端、断网补传、短时锁屏同步/心跳及重启恢复已有用户确认；长期待机及专项兼容仍待验证，见 P1-ACCEPTANCE.md。
+Android 已随 P1 接入分为 ui、connection、sync、telephony、data、platform，根包旧 Activity/Receiver 仅保留稳定组件名。SyncEngine 通过窄接口注入持久化和上传，JVM 可测；SyncRunner 负责 Android/HTTP 适配，JobService 负责调度生命周期。具体语义见 [Android P1](../gateways/android/docs/P1-SYNC.md)。配对与上传代码已实现且已本地部署；真实短信端到端、断网补传、短时锁屏同步/心跳及重启恢复已有用户确认；长期待机及专项兼容仍待验证，见 P1-ACCEPTANCE.md。
 
 ## 验证与变更约束
 

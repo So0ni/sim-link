@@ -29,7 +29,7 @@ jobs:
       - run: npm ci
         working-directory: apps/web
       - run: npm run check
-  android:
+  gateway:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -46,7 +46,7 @@ jobs:
       - run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'
       - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
       - run: ./gradlew ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease --no-daemon
-        working-directory: apps/android
+        working-directory: gateways/android
   docker:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

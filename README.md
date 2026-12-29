@@ -2,7 +2,7 @@
 
 自托管的远程 SIM 工具。Android 留守手机收发短信、同步新来电记录，单体服务存储与转发事件，Web/PWA 提供日常访问。
 
-**0.7.0 · Alpha** 核心收件已有单台真机验证；新来电同步已完成模拟器验证并安装真机，真实来电、远程发件、手机 Web Push 和长期后台运行仍有待验收项目。不要将它作为唯一的短信接收或紧急通信方式。
+**0.7.1 · Alpha** 核心收件已有单台真机验证；新来电同步已完成模拟器验证并安装真机，真实来电、远程发件、手机 Web Push 和长期后台运行仍有待验收项目。不要将它作为唯一的短信接收或紧急通信方式。
 
 ## 已实现
 
@@ -56,7 +56,7 @@ unset simlink_password
 
 ## Android 安装与配对
 
-要求 Android 14+。当前尚未提供正式签名的发行 APK；请按 [Android 构建说明](apps/android/README.md) 本地构建并安装 Debug APK，或按 [发布说明](docs/RELEASING.md) 配置自己的 Release 签名。
+要求 Android 14+。当前尚未提供正式签名的发行 APK；请按 [Android 构建说明](gateways/android/README.md) 本地构建并安装 Debug APK，或按 [发布说明](docs/RELEASING.md) 配置自己的 Release 签名。
 
 1. 打开 Android 应用的服务器连接入口，扫描或输入 Web 生成的配对凭证，核对域名后确认。
 2. 按需授予接收短信与读取 SIM 权限，使用一条新收到的测试短信验证同步。
@@ -83,7 +83,7 @@ unset simlink_password
 
 - [API / Docker](services/api/README.md)：Node.js、Fastify、SQLite。
 - [Web/PWA](apps/web/README.md)：React、TypeScript、Vite。
-- [Android](apps/android/README.md)：Kotlin、原生 View、平台短信 API。
+- [Android](gateways/android/README.md)：Kotlin、原生 View、平台短信 API。
 - [架构](docs/ARCHITECTURE.md)、[API 契约](docs/API-V1.md)、[产品行为](docs/UX.md)。
 
 仓库根目录的 `npm run check` 使用 Node.js 24，检查[生成契约](packages/contracts/README.md)、代码格式、API 和 Web。首次运行请按贡献说明安装三处依赖。

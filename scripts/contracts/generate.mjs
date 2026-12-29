@@ -56,7 +56,7 @@ const requests = ["SimInput", "NumberConfirmation", "CallStatusReport"].map((nam
 output("packages/contracts/openapi.json", JSON.stringify(spec, null, 2) + "\n");
 output("apps/web/src/shared/api/contract.generated.ts", banner + definitions.join("\n\n") + "\n");
 output(
-  "apps/android/app/src/main/java/dev/simlink/gateway/contract/ContractGenerated.kt",
+  "gateways/android/app/src/main/java/dev/simlink/gateway/contract/ContractGenerated.kt",
   banner +
     "package dev.simlink.gateway.contract\n\nimport org.json.JSONObject\n\n" +
     requests.join("\n\n") +

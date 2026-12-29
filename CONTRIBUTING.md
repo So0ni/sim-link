@@ -24,7 +24,7 @@ npm run check
 # Docker 可用时验证容器重建及持久化
 npm --prefix services/api run test:compose
 # Android 需先按模块 README 配好 JDK 与 SDK
-apps/android/gradlew -p apps/android ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+gateways/android/gradlew -p gateways/android ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
 python3 scripts/check-public-repo.py
 ```
 

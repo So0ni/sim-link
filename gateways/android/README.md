@@ -89,7 +89,7 @@ Debug APK 可勾选内网 HTTP 调试；Release 仍强制 HTTPS，普通证书�
 ### Native UI tokens
 
 Android colors are generated from the shared design file. After changing colors,
-run `python3 apps/android/scripts/generate-tokens.py` from the repository root.
+run `python3 gateways/android/scripts/generate-tokens.py` from the repository root.
 `GatewayStyle` owns native components; `GatewaySetupPages` renders permission,
 SIM and background configuration without network or message-store access.
 Local test sending is accessible only in Debug via 设置 → 诊断与帮助 → 开发调试.

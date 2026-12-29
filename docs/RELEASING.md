@@ -36,7 +36,7 @@ npm --prefix apps/web run typecheck
 npm --prefix apps/web test
 npm --prefix apps/web run test:sites
 npm --prefix apps/web run build
-apps/android/gradlew -p apps/android :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+gateways/android/gradlew -p gateways/android :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
 npm --prefix services/api run test:compose
 ```
 

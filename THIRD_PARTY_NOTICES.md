@@ -21,7 +21,7 @@ SIMLink 自有代码使用根目录 MIT；第三方组件保留原许可证，�
 ## Android 与视觉资源
 
 - Android 使用 AndroidX Activity、ZXing Embedded 及其传递依赖；测试使用 JUnit 与 org.json。发布签名 APK 前核对解析后的依赖及上游许可。
-- Material Symbols 图标来源及 Apache 2.0 文本见 [Android licenses](apps/android/licenses/README.md)。不得删除上游版权说明。
+- Material Symbols 图标来源及 Apache 2.0 文本见 [Android licenses](gateways/android/licenses/README.md)。不得删除上游版权说明。
 - Web 图标来自 @phosphor-icons/react；PWA 图标为项目内 SVG 与其生成的 PNG。
 - `design/vision/` 是 Image Gen 生成的概念稿，来源记录见 [视觉方向稿](design/vision/README.md)。示例中的第三方名称不表示授权、合作或背书，不用作真实产品能力证据。
 - `docs/images/` 是已人工检查的虚构数据界面截图；本地 QA 截图不随源码分发。

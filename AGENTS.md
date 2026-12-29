@@ -9,7 +9,7 @@ SIMLink 是开源、自托管的远程 SIM 工具：Android 留守端收发短�
 ## 目录与指令
 
 - `services/api/`：后端。修改前读取 [后端约定](services/api/AGENTS.md)。
-- `apps/android/`：留守端。修改前读取 [Android 约定](apps/android/AGENTS.md)。
+- `gateways/android/`：留守端。修改前读取 [Android 约定](gateways/android/AGENTS.md)。
 - `design/`：设计资产、tokens、组件规格。修改前读取 [设计约定](design/AGENTS.md)。
 - `docs/`：产品范围和行为规格。
 - `apps/web/`：React + TypeScript PWA 与隔离的设计原型。修改前读取 [Web 约定](apps/web/AGENTS.md)，运行命令见模块 README。
@@ -33,7 +33,7 @@ SIMLink 是开源、自托管的远程 SIM 工具：Android 留守端收发短�
 3. 更新所有受影响消费者，或记录明确的兼容/分阶段交付方式。代码同仓不意味着必须同时部署。
 4. 执行与变更相关的检查，更新有变化的规格与运行说明。
 
-当前服务端接口契约见 `docs/API-V1.md`，Android/PWA 接入时按此核对语义。契约后续有生成客户端需求时可放 `packages/api-contract/`；该目录尚未创建。不为占位初始化工具链。客户端不直接导入后端内部实现，共享包不反向依赖应用实现。
+跨端协议语义见 `docs/API-V1.md`，生成规则见 `packages/contracts/README.md`。修改路由或响应模型后执行 `npm run contracts` 与 `npm run contracts:check`。客户端只依赖生成产物和公开接口。
 
 ## 不可混淆的产品语义
 
