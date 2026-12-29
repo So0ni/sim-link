@@ -1,0 +1,10 @@
+# Optional overlay for compose.yaml or compose.prebuilt.yaml.
+services:
+  api:
+    environment:
+      FCM_SERVICE_ACCOUNT_FILE: /run/secrets/fcm_service_account
+    secrets:
+      - fcm_service_account
+secrets:
+  fcm_service_account:
+    file: ${FCM_SERVICE_ACCOUNT_FILE:?Set FCM_SERVICE_ACCOUNT_FILE to the host path of the service account JSON}

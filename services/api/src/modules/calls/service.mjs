@@ -1,7 +1,7 @@
 import { fail } from "../../platform/errors.mjs";
 const columns = `sequence,device_id AS deviceId,event_id AS eventId,number,outcome,started_at AS startedAt,
  duration_seconds AS durationSeconds,sim_key AS simKey,synced_at AS syncedAt,viewed_at AS viewedAt`;
-export function createCallsService(db, now, enqueue = () => {}) {
+export function createCallsService(db, now, enqueue = () => {}, dismiss = () => {}) {
   const requireSim = (deviceId, key) => {
     if (
       key !== null &&
@@ -60,13 +60,15 @@ export function createCallsService(db, now, enqueue = () => {}) {
       if (!call) fail(404, "call_not_found");
       return call;
     },
-    view(id) {
-      const result = db
-        .prepare("UPDATE calls SET viewed_at=COALESCE(viewed_at,?) WHERE sequence=?")
-        .run(now(), id);
-      if (!result.changes) fail(404, "call_not_found");
+    view: db.transaction((id) => {
+      const row = db.prepare("SELECT sequence,viewed_at FROM calls WHERE sequence=?").get(id);
+      if (!row) fail(404, "call_not_found");
+      if (row.viewed_at === null) {
+        db.prepare("UPDATE calls SET viewed_at=? WHERE sequence=?").run(now(), row.sequence);
+        dismiss(`call:${row.sequence}`);
+      }
       return { ok: true };
-    },
+    }),
     report(device, body) {
       if (body.checkedAt !== null && body.checkedAt > now() + 300000)
         fail(400, "checked_at_in_future");

@@ -56,6 +56,12 @@ iOS 使用 SwiftUI、URLSession、Keychain 和 SwiftData。Android 客户端使�
 
 两端解码器均加载 [同一组虚构响应](../packages/contracts/fixtures/mobile.json) 运行测试。覆盖同一号码使用不同卡、旧版消息缺少 simKey、空来电号码以及包含未知分段的发件结果。根目录契约测试同时验证这些字段与 OpenAPI 一致。
 
+## 原生通知
+
+Web Push 和原生通知共用短信及未接来电的入库时机。原生订阅绑定管理员登录会话。写入短信或未接来电时，服务端在同一个 SQLite 事务中保存待投递任务。供应商请求由独立的队列消费者在事务外执行。模块 `native-push` 使用 APNs HTTP/2 或 FCM HTTP v1，没有新常驻服务。服务器密钥以外部文件加载，Compose 用独立覆盖文件挂载。
+
+已读或已查看的回执会抑制尚未提交的原生提醒，已经提交的按同一事件标识排队静默清理。系统可能推迟或丢弃静默消息。前台核对仍以服务端阅读状态为准。删除会话会级联删除原生订阅与任务。
+
 ## 真实功能与原型隔离
 
 默认 `npm run dev`、`build`、`build:client` 和 Docker 均使用真实 API。`dev:demo` / `build:demo` 显式启用 VITE_SIMLINK_DEMO=1。生产构建排除 demo 模块；网络失败不回退到虚构数据、不采用 localStorage 演示登录标记。原型保留用于设计回归，不代表已实现业务。

@@ -6,7 +6,7 @@ function cursorValue(value) {
 }
 const readingColumns = "sequence, is_read AS isRead, read_version AS readVersion";
 const reading = (row) => ({ ...row, isRead: Boolean(row.isRead) });
-export function createInboxService(db, now, enqueueNotification = () => {}) {
+export function createInboxService(db, now, enqueueNotification = () => {}, dismiss = () => {}) {
   const updateReading = db.transaction(({ messages, isRead }) => {
     if (new Set(messages.map((m) => m.sequence)).size !== messages.length)
       fail(400, "duplicate_sequence");
@@ -28,6 +28,7 @@ export function createInboxService(db, now, enqueueNotification = () => {}) {
           version,
           row.sequence,
         );
+        if (isRead && !row.isRead) dismiss(`message:${row.sequence}`);
         row.isRead = isRead;
         row.readVersion = version;
       }

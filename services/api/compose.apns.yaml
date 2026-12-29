@@ -1,0 +1,14 @@
+# Optional overlay for compose.yaml or compose.prebuilt.yaml.
+services:
+  api:
+    environment:
+      APNS_TEAM_ID: ${APNS_TEAM_ID:?Set APNS_TEAM_ID}
+      APNS_KEY_ID: ${APNS_KEY_ID:?Set APNS_KEY_ID}
+      APNS_TOPIC: ${APNS_TOPIC:?Set APNS_TOPIC to the iOS bundle ID}
+      APNS_ENVIRONMENT: ${APNS_ENVIRONMENT:?Set APNS_ENVIRONMENT to development or production}
+      APNS_KEY_FILE: /run/secrets/apns_signing_key
+    secrets:
+      - apns_signing_key
+secrets:
+  apns_signing_key:
+    file: ${APNS_KEY_FILE:?Set APNS_KEY_FILE to the host path of the .p8 signing key}

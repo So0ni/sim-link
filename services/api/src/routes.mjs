@@ -1,3 +1,4 @@
+import { registerNativePushRoutes } from "./modules/native-push/routes.mjs";
 import { registerCallsRoutes } from "./modules/calls/routes.mjs";
 import { registerPushRoutes } from "./modules/push/routes.mjs";
 import { registerAuthRoutes } from "./modules/auth/routes.mjs";
@@ -8,6 +9,7 @@ import { registerCommandRoutes } from "./modules/commands/routes.mjs";
 
 export function registerApiRoutes(app, dependencies) {
   registerPushRoutes(app, dependencies);
+  registerNativePushRoutes(app, dependencies);
   registerAuthRoutes(app, dependencies);
   registerDeviceRoutes(app, dependencies);
   registerInboxRoutes(app, dependencies);

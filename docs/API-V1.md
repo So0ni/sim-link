@@ -237,3 +237,20 @@ SQLite v10仅为push_jobs增加三个可空阶段时间字段，保留短信、V
 每批 1 至 100 个不同的标识，类型为 message 或 call，后接冒号和不含前导零的正整数序号。只返回当前会话订阅曾入队、仍有任务记录、且对应短信已读或来电已查看的标识。忽略未知序号、其他会话的任务及未读事件。无效输入返回 400，缺少登录返回 401，同源或 CSRF 校验失败返回 403。旧服务端返回 404 时本地已读清理仍可工作。
 
 机器可读规范和生成方式见 [契约目录](../packages/contracts/README.md)。
+
+## 0.8.1 原生通知与客户端登录
+
+客户端使用与 PWA 相同的管理员登录、会话恢复、续期和注销接口，独立保存本机 Cookie。请求仅发往用户确认的 HTTPS Origin。写请求使用该 Origin 和 `X-CSRF-Token`。原生 User-Agent 用于显示粗略的平台名称，不影响权限。旧网关的 Bearer 凭证不能访问这些端点。
+
+下列路径均位于 `/api/v1`。能力标识 `push.native.v1` 表示存在这组接口。旧服务端 404 时继续前台同步。
+
+| 方法与路径 | 请求 | 成功响应 |
+| --- | --- | --- |
+| `GET /push/native` | 当前登录会话 | `{"apns":false,"fcm":false}`，两个布尔值独立指示配置状态 |
+| `POST /push/native/register` | `platform` 取 `apns` 或 `fcm`，`token` 为 APNs 十六进制或 FCM 注册令牌 | `{"id":"…"}`。同一会话、平台和令牌重复注册沿用原 ID |
+| `DELETE /push/native/{id}` | 本会话持有的订阅 | `{"ok":true}` |
+| `POST /push/native/{id}/test` | 本会话持有的订阅 | `{"ok":true}`，只代表测试通知已入队 |
+
+未登录返回 401，Origin 或 CSRF 无效返回 403，非本人订阅或已失效 ID 返回 404，令牌格式不正确返回 400，未启用的通道注册或测试返回 503。平台令牌轮换或迁移到新会话会清除旧任务。生产配置见[服务端说明](../services/api/README.md)。
+
+APNs 自定义字段或 FCM data 含 `sessionId` 和 `eventKey`。事件键取 `message:序号`、`call:序号` 或 `test:UUID`。仅静默清理附加 `action=dismiss`。客户端先核对会话，再读取原记录。序号相同的短信和来电分别处理。核对接口 `POST /push/notifications/status` 同时识别原生和网页订阅。快捷回复沿用 `POST /commands` 与原请求幂等规则，拒绝跨卡、失效会话及无法核实的号码。

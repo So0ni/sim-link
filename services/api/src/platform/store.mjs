@@ -10,7 +10,7 @@ export function openStore(path) {
   db.pragma("foreign_keys = ON");
   db.pragma("busy_timeout = 5000");
   const version = db.pragma("user_version", { simple: true });
-  if (version > 13) {
+  if (version > 14) {
     db.close();
     throw new Error("Database is newer than this server");
   }
@@ -151,6 +151,26 @@ export function openStore(path) {
         CHECK(source_id <> target_id)
       );
       PRAGMA user_version=13;`);
+    })();
+  if (version < 14)
+    db.transaction(() => {
+      db.exec(`CREATE TABLE native_subscriptions (
+        id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+        platform TEXT NOT NULL CHECK(platform IN ('apns','fcm')),
+        token TEXT NOT NULL, created_at INTEGER NOT NULL,
+        UNIQUE(platform,token), UNIQUE(session_id,platform)
+      );
+      CREATE TABLE native_jobs (
+        subscription_id TEXT NOT NULL REFERENCES native_subscriptions(id) ON DELETE CASCADE,
+        event_key TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+        action TEXT NOT NULL DEFAULT 'alert' CHECK(action IN ('alert','dismiss')),
+        state TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL,
+        PRIMARY KEY(subscription_id,event_key)
+      );
+      CREATE INDEX native_jobs_due ON native_jobs(state,next_at);
+      CREATE INDEX native_jobs_event ON native_jobs(event_key);
+      PRAGMA user_version=14;`);
     })();
   return db;
 }

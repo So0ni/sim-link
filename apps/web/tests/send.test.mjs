@@ -47,7 +47,7 @@ test('one draft locks one immutable request across offline retries and SIM switc
     if (!options) throw new ApiError(404);
     assert.equal(options.body, posted);
     assert.equal(options.body.simId,'a');
-    return {id:'ack'};
+    return {...posted,id:'ack'};
   }}, {simId:'b', recipient:'+12025550102'});
   assert.deepEqual(paths, ['/commands/request/' + posted.requestId, '/commands']);
   assert.equal(result.id, 'ack');
@@ -57,7 +57,7 @@ test('definitive conflict unlocks only the affected draft without losing the bod
   const draft = new Submission();
   const other = new Submission();
   draft.edit('First'); other.edit('Second');
-  await draft.submit({ request: async () => { throw new ApiError(409); } }, {simId:'a', recipient:'+12025550101'});
+  await draft.submit({ request: async () => { throw new ApiError(409,null,'sim_unavailable'); } }, {simId:'a', recipient:'+12025550101'});
   assert.equal(draft.snapshot().body, 'First');
   assert.ok(draft.snapshot().error);
   assert.equal(draft.snapshot().attempt,null);
@@ -86,7 +86,45 @@ test('throttling a lookup cannot turn an uncertain command into a fresh SMS', as
   const result = await draft.submit({request: async (path, options) => {
     assert.equal(path, '/commands/request/' + attempt.requestId);
     assert.equal(options, undefined);
-    return {id:'existing'};
+    return {...attempt,id:'existing'};
   }});
   assert.equal(result.id, 'existing');
+});
+
+test('a confirmed key conflict retains the draft and requires a fresh explicit action', async () => {
+  const draft = new Submission();
+  draft.edit('Fictional');
+  let posts = 0;
+  await draft.submit({request: async () => {
+    posts++;
+    throw new ApiError(409, null, 'idempotency_conflict');
+  }}, {simId:'a', recipient:'+12025550101'});
+  assert.equal(posts,1);
+  assert.match(draft.snapshot().error,/编号/);
+  assert.equal(draft.snapshot().attempt,null);
+  assert.equal(draft.snapshot().body,'Fictional');
+});
+
+test('a mismatched lookup cannot confirm another number, SIM, body or request', async () => {
+  for (const changed of [{simId:'b'},{recipient:'+12025550102'},{body:'Other'},{requestId:'other'}]) {
+    const draft = new Submission();
+    draft.edit('Example');
+    await draft.submit({request: async () => { throw new Error('offline'); }},
+      {simId:'a',recipient:'+12025550101'});
+    const attempt = draft.snapshot().attempt;
+    const result = await draft.submit({request: async () => ({...attempt,...changed})});
+    assert.equal(result,undefined);
+    assert.equal(draft.snapshot().body,'Example');
+    assert.ok(draft.snapshot().error);
+    assert.equal(draft.snapshot().attempt,changed.requestId ? attempt : null);
+  }
+});
+
+test('an unknown HTTP 409 cannot release an uncertain command', async () => {
+  const draft = new Submission();
+  draft.edit('Example');
+  await draft.submit({request: async () => {throw new ApiError(409);}},
+    {simId:'a',recipient:'+12025550101'});
+  assert.ok(draft.snapshot().attempt);
+  assert.match(draft.snapshot().error,/尚未确认/);
 });

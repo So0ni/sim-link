@@ -13,3 +13,9 @@
 *.sqlite3-wal
 /node_modules/
 /coverage/
+
+# Keep native signing and service-account files outside this checkout.
+/secrets/
+*.p8
+*service-account*.json
+*firebase-adminsdk*.json

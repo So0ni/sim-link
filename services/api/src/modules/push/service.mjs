@@ -38,7 +38,7 @@ export function validateSubscription(subscription) {
     fail(400, "invalid_push_keys");
   }
 }
-export function createPushService(db, now, origin, send = sendNotification) {
+export function createPushService(db, now, origin, send = sendNotification, nativePush) {
   let identity = db.prepare("SELECT * FROM push_identity").get();
   if (!identity) {
     const keys = webpush.generateVAPIDKeys();
@@ -62,20 +62,25 @@ export function createPushService(db, now, origin, send = sendNotification) {
       .run(randomUUID(), subscription.id, key, url, sender, now(), expires, now());
   const deliveryColumns =
     "id,state,attempts,created_at AS createdAt,last_at AS attemptedAt,accepted_at AS acceptedAt,worker_received_at AS workerReceivedAt,notification_shown_at AS notificationShownAt,result";
-  // A read-only projection. Only match events that were queued for this browser session.
+  // A read-only projection. Only match events that were queued for the current session.
   const canDismiss = db.prepare(`
-    SELECT 1 FROM push_subscriptions s JOIN push_jobs j ON j.subscription_id=s.id
-    WHERE s.session_id=? AND j.event_key=? AND (
-      (j.event_key LIKE 'message:%' AND EXISTS (SELECT 1 FROM messages WHERE sequence=? AND is_read=1))
-      OR (j.event_key LIKE 'call:%' AND EXISTS (SELECT 1 FROM calls WHERE sequence=? AND viewed_at IS NOT NULL))
-    ) LIMIT 1`);
+    SELECT 1 WHERE (
+      EXISTS (SELECT 1 FROM push_subscriptions s JOIN push_jobs j ON j.subscription_id=s.id
+              WHERE s.session_id=@session AND j.event_key=@event)
+      OR EXISTS (SELECT 1 FROM native_subscriptions s JOIN native_jobs j ON j.subscription_id=s.id
+              WHERE s.session_id=@session AND j.event_key=@event)
+    ) AND (
+      (@event LIKE 'message:%' AND EXISTS (SELECT 1 FROM messages WHERE sequence=@sequence AND is_read=1))
+      OR (@event LIKE 'call:%' AND EXISTS (SELECT 1 FROM calls WHERE sequence=@sequence AND viewed_at IS NOT NULL))
+    )`);
   const service = {
     notificationStatus(session, tags) {
       return {
         dismiss: tags.filter((tag) => {
           const sequence = Number(tag.split(":")[1]);
           return (
-            Number.isSafeInteger(sequence) && canDismiss.get(session.id, tag, sequence, sequence)
+            Number.isSafeInteger(sequence) &&
+            canDismiss.get({ session: session.id, event: tag, sequence })
           );
         }),
       };
@@ -174,6 +179,8 @@ export function createPushService(db, now, origin, send = sendNotification) {
     },
     enqueueMessage(sequence, deviceId, message) {
       if (message.receivedAt < now() - HOUR) return;
+      const deadline = Math.min(now() + HOUR, message.receivedAt + HOUR);
+      nativePush?.enqueue(`message:${sequence}`, deadline);
       const url =
         "/#/inbox/" +
         encodeURIComponent(
@@ -184,30 +191,19 @@ export function createPushService(db, now, origin, send = sendNotification) {
           "SELECT p.id FROM push_subscriptions p JOIN sessions s ON p.session_id=s.id WHERE s.expires_at>?",
         )
         .all(now());
-      for (const sub of subs)
-        enqueue(
-          sub,
-          `message:${sequence}`,
-          url,
-          Math.min(now() + HOUR, message.receivedAt + HOUR),
-          message.sender,
-        );
+      for (const sub of subs) enqueue(sub, `message:${sequence}`, url, deadline, message.sender);
     },
     enqueueCall(sequence, deviceId, call) {
       if (call.outcome !== "missed" || call.startedAt < now() - HOUR) return;
+      const deadline = Math.min(now() + HOUR, call.startedAt + HOUR);
+      nativePush?.enqueue(`call:${sequence}`, deadline);
       const subs = db
         .prepare(
           "SELECT p.id FROM push_subscriptions p JOIN sessions s ON p.session_id=s.id WHERE s.expires_at>?",
         )
         .all(now());
       for (const sub of subs)
-        enqueue(
-          sub,
-          `call:${sequence}`,
-          `/#/calls/${sequence}`,
-          Math.min(now() + HOUR, call.startedAt + HOUR),
-          "",
-        );
+        enqueue(sub, `call:${sequence}`, `/#/calls/${sequence}`, deadline, "");
     },
     drain() {
       if (running) return running;

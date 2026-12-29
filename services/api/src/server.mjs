@@ -1,6 +1,8 @@
+import { nativeProviders } from "./modules/native-push/transport.mjs";
 import { createApp } from "./app.mjs";
 process.umask(0o077);
 const app = createApp({
+  nativeSenders: nativeProviders(process.env),
   database: process.env.DATABASE_PATH ?? "./data/simlink.sqlite",
   trustedProxyAddresses: process.env.TRUSTED_PROXIES ?? "",
   webRoot: process.env.WEB_ROOT,

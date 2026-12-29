@@ -2,9 +2,11 @@ import { ViewCache } from "./viewCache.ts";
 export class ApiError extends Error {
   status: number;
   retryAfter: number | null;
-  constructor(status: number, retryAfter: number | null = null) {
+  code: string | null;
+  constructor(status: number, retryAfter: number | null = null, code: string | null = null) {
     super(`API request failed (${status})`);
     this.status = status;
+    this.code = code;
     this.retryAfter = retryAfter;
   }
 }
@@ -47,9 +49,11 @@ export class ApiClient {
     if (!response.ok) {
       if (response.status === 401 && options.authenticated !== false && epoch === this.generation)
         this.onUnauthorized();
+      const conflict = response.status === 409 ? await response.json().catch(() => null) : null;
       throw new ApiError(
         response.status,
         parseRetryAfter(response.headers?.get("Retry-After") ?? null),
+        typeof conflict?.error === "string" ? conflict.error : null,
       );
     }
     return response.json() as Promise<T>;

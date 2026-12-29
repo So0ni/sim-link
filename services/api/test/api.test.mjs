@@ -190,7 +190,7 @@ test('v1 migration removes revoked devices without losing SMS IDs or active cred
   db.close();
   const migrated = openStore(path);
   try {
-    assert.equal(migrated.pragma('user_version',{simple:true}),13);
+    assert.equal(migrated.pragma('user_version',{simple:true}),14);
     assert.deepEqual(migrated.prepare('SELECT id,token_hash,last_seen_at FROM devices').all(),[{id:'live',token_hash:'hash-live',last_seen_at:null}]);
     assert.equal(migrated.prepare('SELECT device_id FROM messages WHERE sequence=7').get().device_id,'old');
     assert.deepEqual(migrated.prepare('SELECT is_read,read_version FROM messages WHERE sequence=7').get(), {is_read:0,read_version:0});
@@ -413,6 +413,7 @@ test('v12 migration keeps the SIM UUID, confirmed number, SMS and calls intact',
   const path = join(dir, 'db');
   let db = openStore(path);
   db.exec(`
+    DROP TABLE native_jobs; DROP TABLE native_subscriptions;
     DROP TABLE sim_history;
     PRAGMA user_version=12;
     INSERT INTO sims(id,device_id,local_key,subscription_id,slot_index,carrier,name,phone_number,state,reported_at)
@@ -425,7 +426,7 @@ test('v12 migration keeps the SIM UUID, confirmed number, SMS and calls intact',
   db.close();
   db = openStore(path);
   try {
-    assert.equal(db.pragma('user_version', { simple: true }), 13);
+    assert.equal(db.pragma('user_version', { simple: true }), 14);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM sim_history').get().n, 0);
     assert.deepEqual(db.prepare('SELECT id,name,phone_number FROM sims WHERE local_key=?').get('key'),
       { id: 's', name: 'Home', phone_number: '+12025550100' });

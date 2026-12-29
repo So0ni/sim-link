@@ -1,3 +1,4 @@
+import { createNativePushService } from "./modules/native-push/service.mjs";
 import { registerApiRoutes } from "./routes.mjs";
 import metadata from "../package.json" with { type: "json" };
 import { createCallsService } from "./modules/calls/service.mjs";
@@ -29,6 +30,7 @@ export function createApp({
   trustedProxyAddresses = "",
   now = Date.now,
   pushSender,
+  nativeSenders,
 } = {}) {
   const url = new URL(origin);
   if (url.origin !== origin || url.username || url.password)
@@ -57,18 +59,20 @@ export function createApp({
 
   configureHttp(app, staticRoot);
   const auth = createAuthService(db, now);
-  const push = createPushService(db, now, origin, pushSender);
+  const nativePush = createNativePushService(db, now, nativeSenders);
+  const push = createPushService(db, now, origin, pushSender, nativePush);
   const rate = createRateLimit(db, now);
   const commands = createCommandService(db, now);
   const dependencies = {
     loginLimit: createLoginLimit(db, now, rate),
     push,
+    nativePush,
     auth,
     sessions: createSessionPolicy(auth, origin),
     rate,
     devices: createDeviceService(db, now, origin, commands.deviceRevoked),
-    calls: createCallsService(db, now, push.enqueueCall),
-    inbox: createInboxService(db, now, push.enqueueMessage),
+    calls: createCallsService(db, now, push.enqueueCall, nativePush.dismiss),
+    inbox: createInboxService(db, now, push.enqueueMessage, nativePush.dismiss),
     sims: createSimService(db, now, commands.inventoryChanged),
     commands,
   };
@@ -79,13 +83,14 @@ export function createApp({
     expiryTimer.unref();
     pushTimer = setInterval(() => {
       void push.drain().catch(() => app.log.error("Push queue processing failed"));
+      void nativePush.drain().catch(() => app.log.error("Native push queue processing failed"));
     }, 5000);
     pushTimer.unref();
   });
   app.addHook("onClose", async () => {
     clearInterval(expiryTimer);
     clearInterval(pushTimer);
-    await push.stop();
+    await Promise.all([push.stop(), nativePush.stop()]);
     db.close();
   });
   registerApiRoutes(app, dependencies);
@@ -109,6 +114,7 @@ export function createApp({
       "sms.send.v1",
       "calls.receive.v1",
       "push.notifications.status.v1",
+      "push.native.v1",
     ],
   }));
   return app;

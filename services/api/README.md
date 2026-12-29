@@ -183,3 +183,27 @@ SQLite v7 首次启动自动生成持久 VAPID 密钥，无需额外配置。数
 ## 0.7.0 升级
 
 沿用 SQLite v13。保留现有数据卷、配置和密钥。命令写入统一经过 commands 模块，旧的 requestId、领取标识和分段结果继续生效。新增[通知状态查询](../../docs/API-V1.md)仅供网页会话使用，不修改阅读状态。修改 v1 路由时从仓库根目录执行 `npm run contracts` 和 `npm run check`。
+
+## 0.8.1 原生通知（SQLite v14）
+
+先按上面的备份步骤保存完整数据库，再升级服务端。迁移只增加 `native_subscriptions`、`native_jobs` 和索引，沿用已有网页会话、配对、SIM、短信、来电、发件命令、Web Push 订阅和 VAPID 密钥。旧镜像不支持 v14，回滚应恢复升级前的一致备份。
+
+APNs 和 FCM 分别可选，默认都关闭。没有配置时客户端仍可登录、刷新和发送短信，已有 Web Push 不依赖原生推送配置。每个自托管实例的应用签名和服务端凭证必须匹配。请在仓库外保存密钥，限制文件和目录权限。不要把凭证放入源码、应用包、镜像、环境变量值或日志。
+
+| 通道 | 服务端配置 | 条件 |
+| --- | --- | --- |
+| iOS / APNs | `APNS_KEY_FILE`、`APNS_TEAM_ID`、`APNS_KEY_ID`、`APNS_TOPIC`、`APNS_ENVIRONMENT` | 文件是 Apple APNs 授权密钥（.p8）。Topic 使用签名应用的 Bundle ID。按签名配置的 aps-environment 选择 development 或 production，TestFlight 使用 production。 |
+| Android / FCM | `FCM_SERVICE_ACCOUNT_FILE` | 文件是同一 Firebase 项目的服务账号 JSON，需启用 FCM HTTP v1 并允许该账号发送消息。不要将 Android 的 google-services.json 当成服务账号。 |
+
+Node.js 直接启动时，将以上变量传给服务进程，文件路径必须对进程可读。容器部署时，在本目录 `.env` 中按 `.env.example` 填写宿主机绝对路径和参数，Compose 覆盖文件按通道只读挂载对应密钥。检查容器中的 node 用户（UID 1000）能读取该文件。只启用一个通道时去掉另一个覆盖文件。使用预构建镜像时将首个文件换为 `compose.prebuilt.yaml`，省略 `--build`。
+
+```sh
+docker compose -f compose.yaml -f compose.apns.yaml -f compose.fcm.yaml up -d --build --wait
+```
+
+密钥更换后重建 API 容器。APNs 需能访问对应环境的 api.push.apple.com 或 api.sandbox.push.apple.com（HTTPS/HTTP2），FCM 需能访问 oauth2.googleapis.com 和 fcm.googleapis.com。配置文件无效时只禁用对应通道，启动日志不会打印文件内容。登录后 `GET /api/v1/push/native` 表示本机成功加载的通道，不能证明供应商接受了凭证。用原生应用的测试通知检查端到端收取。
+
+- 原生推送沿用登录会话及同源和 CSRF 校验。每个会话的每个平台只保留一个当前令牌。重新绑定、令牌轮换、退出、会话过期和供应商确认令牌失效会清理相关旧订阅和任务。数据库备份包含敏感设备令牌，请加密保存。服务器不保存 APNs 或 FCM 私钥到数据库。
+- 只有一小时内的新短信和未接来电会排队。原生通知只含事件类型、序号、非凭证的会话 ID 及通用提示，不传号码或正文。离线补传以原始事件时间限制有效期。瞬时错误采用退避重试，最多六次尝试。任务记录按创建时间保留七天。
+- 阅读短信或查看来电会抑制尚未投递的原生提醒。已经尝试投递的通知会排队发送静默清理事件。APNs、FCM 和移动系统均可能延迟、合并或丢弃静默通知，客户端回到前台时可通过 `POST /api/v1/push/notifications/status` 核对。关闭通知不会删除服务器消息。
+- `npm test` 用临时密钥、模拟供应商和虚构事件检查签名、请求格式、重试、会话隔离、升级及跨端清理。没有调用真实推送通道。

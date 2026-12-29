@@ -53,6 +53,7 @@ test("live v1 responses match generated models through pairing, sync and a send"
     cookie: login.headers["set-cookie"].split(";")[0],
     "x-csrf-token": login.data.csrfToken,
   };
+  assert.deepEqual((await request("/push/native", "GET", web)).data, { apns: false, fcm: false });
   await request("/auth/session", "GET", web);
   await request("/auth/resume", "POST", web);
   await request("/auth/sessions", "GET", web);
@@ -128,6 +129,7 @@ test("live v1 responses match generated models through pairing, sync and a send"
   );
   assert.equal((await request("/commands", "GET", web)).data.commands[0].state, "unknown");
 });
+
 test("native client decoding fixtures match API v1 response schemas", () => {
   const payload = JSON.parse(
     readFileSync(new URL("../../packages/contracts/fixtures/mobile.json", import.meta.url)),
