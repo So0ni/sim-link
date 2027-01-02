@@ -8,6 +8,7 @@ SIMLink 是开源、自托管的远程 SIM 工具：Android 留守端收发短�
 
 ## 目录与指令
 
+- `services/worker/`：Cloudflare 部署与迁移，参见 [Workers 说明](services/worker/README.md)。业务逻辑和 API v1 请求校验复用 `services/api/src`。涉及共享逻辑时同时执行两端测试。
 - `services/api/`：后端。修改前读取 [后端约定](services/api/AGENTS.md)。
 - `gateways/android/`：留守端。修改前读取 [Android 约定](gateways/android/AGENTS.md)。
 - `design/`：设计资产、tokens、组件规格。修改前读取 [设计约定](design/AGENTS.md)。

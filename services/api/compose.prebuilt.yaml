@@ -1,8 +1,8 @@
 # Runtime-only deployment behind an existing host-network reverse proxy/tunnel.
 services:
   api:
-    image: ${SIMLINK_IMAGE:?Set SIMLINK_IMAGE to the loaded image tag}
-    pull_policy: never
+    image: ${SIMLINK_IMAGE:?Set SIMLINK_IMAGE to the image tag or digest}
+    pull_policy: ${SIMLINK_PULL_POLICY:-never}
     restart: unless-stopped
     init: true
     environment:

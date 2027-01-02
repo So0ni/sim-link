@@ -2,7 +2,7 @@
 
 自托管的远程 SIM 工具。Android 留守手机收发短信、同步新来电记录，单体服务存储与转发事件。可以使用 iPhone、Android 客户端或 Web/PWA 访问同一个收件箱。
 
-**0.8.2 · Alpha** 核心收件已有单台真机验证；新来电同步已完成模拟器验证并安装真机，真实来电、远程发件、手机 Web Push 和长期后台运行仍有待验收项目。不要将它作为唯一的短信接收或紧急通信方式。
+**0.9.1 · Alpha** 核心收件已有单台真机验证；新来电同步已完成模拟器验证并安装真机，真实来电、远程发件、手机 Web Push 和长期后台运行仍有待验收项目。不要将它作为唯一的短信接收或紧急通信方式。
 
 ## 选择安装包
 
@@ -37,6 +37,27 @@
 
 ## 快速部署
 
+两种部署均提供 Web/PWA、API v1、网关发现、收发、来电、可选通知和持久化。无需分别安装不同版本的客户端。
+
+| 部署 | 数据位置 | 适合 |
+| --- | --- | --- |
+| [Docker Compose](docs/DOCKER.md) | 自有服务器的 SQLite 卷 | 自己管理存储、域名和备份 |
+| [Cloudflare Workers](services/worker/README.md) | Cloudflare SQLite Durable Object | 使用托管服务，无需单独的 VPS |
+
+**已有数据切换平台时先看[双向迁移手册](docs/MIGRATION.md)。** 保留原域名、服务身份和配对，避免两个实例同时领取发件。两种部署都保存可读的短信正文，请保护账号、数据卷和备份。
+
+### Cloudflare Workers
+
+新建实例使用 Node.js 24，在仓库根目录用自己的域名运行。按 Wrangler 提示登录 Cloudflare 并设置初始密码。自定义域名需在 Cloudflare 绑定。登录成功后删除 `ADMIN_PASSWORD` Secret。升级原实例时去掉 `--init`。
+
+```sh
+npm run worker:deploy -- https://sim-link.your-subdomain.workers.dev --init
+```
+
+也可从 CI 下载 `simlink-worker` 预构建包。[Workers 说明](services/worker/README.md)包含本地测试、通知及配额注意事项。
+
+### Docker Compose
+
 需要 Docker Engine 与 Compose v2、一个 HTTPS 域名，以及现有反向代理或 Tunnel。后端和 Web 使用同一容器、同一域名，数据存于 SQLite 持久卷。
 
 在仓库根目录：
@@ -64,7 +85,7 @@ unset simlink_password
 ### 从旧版升级
 
 1. 按[备份说明](services/api/README.md)保存一致的数据卷副本，保留原有环境配置和域名。
-2. 重新构建并启动服务。0.8.2 沿用 0.8.1 的服务端 SQLite v14，旧版本启动时会自动迁移。无需清库或重新配对。旧镜像不支持 v14，回退需要恢复升级前备份。
+2. 重新构建并启动服务。0.9.1 沿用 0.8.1 和 0.8.2 的服务端 SQLite v14。更早的数据库首次启动时自动迁移。无需清库或重新配对。回退到不支持 v14 的旧镜像时，需恢复升级前备份。
 3. 在浏览器接受 PWA 更新，或重新打开全部窗口。使用同一签名覆盖安装网关，保留配对、消息和队列，网关本地库自动升级到 v9。勿卸载或清除数据。
 4. 在随身手机上安装客户端并登录。原生推送默认关闭，按需配置 [APNs 或 FCM](services/api/README.md)。不配置时可正常前台同步，浏览器仍可用 Web Push。
 
@@ -106,7 +127,7 @@ unset simlink_password
 
 仓库根目录的 `npm run check` 使用 Node.js 24，检查[生成契约](packages/contracts/README.md)、代码格式、API 和 Web。首次运行请按贡献说明安装三处依赖。
 
-开发流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，版本记录见 [CHANGELOG.md](CHANGELOG.md)。CI 分别运行 Web/API、网关、Android 客户端、iOS 模拟器和 Docker 检查。
+开发流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，版本记录见 [CHANGELOG.md](CHANGELOG.md)。CI 验证 Web/API、Workers、网关、Android 客户端、iOS 模拟器和 Docker。
 
 ## 许可证
 

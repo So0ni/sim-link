@@ -1,14 +1,17 @@
 {
   "name": "simlink-workspace",
-  "version": "0.8.2",
+  "version": "0.9.1",
   "private": true,
   "scripts": {
-    "lint": "eslint apps/web/src services/api/src scripts/contracts",
-    "format": "prettier --write apps/web/src services/api/src scripts/contracts",
-    "format:check": "prettier --check apps/web/src services/api/src scripts/contracts",
+    "lint": "eslint apps/web/src services/api/src scripts/contracts services/worker/src services/worker/scripts services/worker/test",
+    "format": "prettier --write apps/web/src services/api/src scripts/contracts services/worker/src services/worker/scripts services/worker/test",
+    "format:check": "prettier --check apps/web/src services/api/src scripts/contracts services/worker/src services/worker/scripts services/worker/test",
     "contracts": "node scripts/contracts/generate.mjs",
     "contracts:check": "node scripts/contracts/generate.mjs --check && node --test --test-isolation=none scripts/contracts/contract.test.mjs",
-    "check": "npm run contracts:check && npm run lint && npm run format:check && npm --prefix services/api test && npm --prefix apps/web run typecheck && npm --prefix apps/web test && npm --prefix apps/web run build && npm --prefix apps/web run test:sites"
+    "check": "npm run contracts:check && npm run lint && npm run format:check && npm --prefix services/api test && npm --prefix apps/web run typecheck && npm --prefix apps/web test && npm --prefix apps/web run build && npm --prefix apps/web run test:sites",
+    "worker:prepare": "npm --prefix services/api ci && npm --prefix services/worker ci && npm --prefix apps/web ci && npm --prefix apps/web run build:client",
+    "worker:deploy": "npm run worker:prepare && npm --prefix services/worker run deploy --",
+    "worker:check": "npm --prefix services/worker run check"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

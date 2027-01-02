@@ -1,6 +1,6 @@
 # 工程架构 · 模块化单体
 
-部署仍为一个 Node.js 进程、一个 SQLite 数据库、同源 Web 静态资源。HTTPS 由主机现有代理管理。按业务能力划分代码归属，不按端口或容器拆分业务。一个功能的接口、权限、状态和持久化应能在明确的模块范围内理解。
+每套部署运行一套业务逻辑、一个 SQLite 数据库和同源 Web 静态资源。Docker 通过 Node.js、Fastify 与宿主机 HTTPS 代理运行。Cloudflare 使用 Workers、Static Assets 和一个 SQLite Durable Object。按业务能力划分代码归属，不按端口或容器拆分业务。一个功能的接口、权限、状态和持久化应能在明确的模块范围内理解。
 
 ## 当前目录与依赖
 
@@ -26,7 +26,16 @@ apps/web/src/
   shared/api/              # HTTP、Cookie/CSRF、错误分类
   demo/                    # 原型状态、虚构数据、模拟发送；仅显式演示构建
 
+services/worker/
+  src/index.mjs            # Worker 入口、单实例 Durable Object 与 Alarms
+  src/http.mjs             # Fetch 适配，复用 API 请求校验
+  src/storage.mjs          # SQL 与同步事务适配
+  src/push.mjs             # Web Push、APNs、FCM 的 fetch 传输
+  src/transfer.mjs         # 仅维护模式可用的迁移协议
+  scripts/                 # 校验器和数据库结构生成、打包、离线部署检查
+
 services/api/src/
+  core.mjs                 # 两端共用的服务装配、健康检查和网关发现
   server.mjs               # 环境、监听、退出
   app.mjs                  # 依赖装配、生命周期
   routes.mjs               # v1 路由注册，供 Fastify 和契约生成共用
@@ -88,6 +97,12 @@ Android 的 MainActivity 管理导航和生命周期。GatewayViewModel 驱动�
 当前通知使用独立 push 模块，在收件事务中写入持久 outbox，异步投递 Web Push，不在收件路由中调用外部服务；Telegram 尚未实现。远程发件使用 commands 模块，实现领取/取消/过期和结果语义；不把 receive 的去重直接套到蜂窝 exactly-once。只有确有第二个消费者时才提取共享模块，不提前建立空泛的插件框架。
 
 Android 网关按 ui、connection、sync、telephony、recovery、commands、calls、data、platform 分包。recovery 串行读取系统收件箱，广播和补漏共用本地收件关联与 outbox 事务。根包旧 Activity/Receiver 仅保留稳定组件名。SyncEngine 通过窄接口注入持久化和上传，JVM 可测；SyncRunner 负责 Android/HTTP 适配，JobService 负责调度生命周期。具体语义见 [Android P1](../gateways/android/docs/P1-SYNC.md)。配对与上传代码已实现且已本地部署；真实短信端到端、断网补传、短时锁屏同步/心跳及重启恢复已有用户确认；长期待机及专项兼容仍待验证，见 P1-ACCEPTANCE.md。
+
+## 双运行环境
+
+Node 端在 `app.mjs` 注入本地数据库、推送传输与定时器。Workers 只打包 `core.mjs` 和可移植的服务代码。构建阶段从相同的路由声明预编译 Ajv 校验器，并从空白 v14 数据库提取建表语句。Worker 禁用 `PRAGMA user_version`，使用私有表 `_sl_schema` 标明版本。升级数据库结构时必须同时实现云端迁移并复测导入导出。
+
+Worker 的 `fetch` 使用固定的 `primary` 实例。业务事务通过 `transactionSync` 同步完成，网络发送在入库后由 Alarm 处理。根据下一条命令、通知、重试和清理时间安排唤醒。没有待处理任务时停止唤醒。维护期间只接受带独立密钥的迁移请求，普通 API 和后台投递均暂停。跨平台迁移不复制 Worker 内部表。
 
 ## 验证与变更约束
 

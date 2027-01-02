@@ -1,5 +1,7 @@
 # 发布与开源准备
 
+0.9.1 使用现有 API v1、服务端 SQLite v14、网关 SQLite v9。发布前运行 `npm run check`、`npm run worker:check` 和 `npm --prefix services/api run test:compose`，检查构件中没有运行数据库或密钥。CI 仅上传 Worker 构件。GHCR 需要显式触发镜像工作流或发布与服务端版本一致的标签。部署与数据切换分开执行，参见 [Docker](DOCKER.md)、[Workers](../services/worker/README.md)、[迁移手册](MIGRATION.md)。
+
 0.8.2 沿用服务端 SQLite v14，建议先升级服务端以抑制手动补录的通知。网关包名不变，使用原签名覆盖安装，SQLite v8 自动升级到 v9。旧版网关不能直接打开 v9，请勿通过卸载或清除数据回退。
 
 当前为 Alpha，已配置 GitHub 远程与 CI，尚未发布正式签名 APK / 公共容器镜像。这里记录可复用步骤，私人环境、签名文件和会话交接记录保留在仓库外。

@@ -21,6 +21,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             services/api/package-lock.json
+            services/worker/package-lock.json
             apps/web/package-lock.json
       - run: python3 scripts/check-public-repo.py
       - run: npm ci
@@ -28,7 +29,19 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: apps/web
+      - run: npm ci
+        working-directory: services/worker
       - run: npm run check
+      - name: Workers contract, SQLite round trip, alarms and local deployment
+        run: npm run worker:check
+        env:
+          WRANGLER_SEND_METRICS: "false"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: simlink-worker
+          path: services/worker/release/deploy/
+          if-no-files-found: error
+          retention-days: 7
   android:
     name: ${{ matrix.module }}
     strategy:

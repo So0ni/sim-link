@@ -19,8 +19,11 @@
 npm ci
 npm --prefix services/api ci
 npm --prefix apps/web ci
+npm --prefix services/worker ci
 # 修改接口时先运行 npm run contracts 并提交生成结果
 npm run check
+# Workers 共用 API v1 业务和 Web 生产构建，验证本地运行、部署包和双向迁移
+npm run worker:check
 # Docker 可用时验证容器重建及持久化
 npm --prefix services/api run test:compose
 # Android 需先按模块 README 配好 JDK 与 SDK

@@ -1,6 +1,5 @@
-import { randomUUID, ECDH } from "node:crypto";
-import webpush from "web-push";
-import { sendNotification } from "./transport.mjs";
+import { Buffer } from "node:buffer";
+import { randomUUID, createECDH, ECDH } from "node:crypto";
 import { fail } from "../../platform/errors.mjs";
 const HOUR = 3600000;
 const segments = new Intl.Segmenter("und", { granularity: "grapheme" });
@@ -37,11 +36,23 @@ export function validateSubscription(subscription) {
   } catch {
     fail(400, "invalid_push_keys");
   }
+  return url;
 }
-export function createPushService(db, now, origin, send = sendNotification, nativePush) {
+
+// Store the same uncompressed P-256 public point and 32-byte scalar as web-push.
+function generateVapidKeys() {
+  const pair = createECDH("prime256v1");
+  const publicKey = pair.generateKeys().toString("base64url");
+  const scalar = pair.getPrivateKey();
+  const padded = Buffer.alloc(32);
+  scalar.copy(padded, padded.length - scalar.length);
+  return { publicKey, privateKey: padded.toString("base64url") };
+}
+
+export function createPushService(db, now, origin, send, nativePush) {
   let identity = db.prepare("SELECT * FROM push_identity").get();
   if (!identity) {
-    const keys = webpush.generateVAPIDKeys();
+    const keys = generateVapidKeys();
     db.prepare("INSERT INTO push_identity VALUES(1,?,?)").run(keys.publicKey, keys.privateKey);
     identity = db.prepare("SELECT * FROM push_identity").get();
   }
@@ -64,24 +75,22 @@ export function createPushService(db, now, origin, send = sendNotification, nati
     "id,state,attempts,created_at AS createdAt,last_at AS attemptedAt,accepted_at AS acceptedAt,worker_received_at AS workerReceivedAt,notification_shown_at AS notificationShownAt,result";
   // A read-only projection. Only match events that were queued for the current session.
   const canDismiss = db.prepare(`
-    SELECT 1 WHERE (
+    WITH target(session, event, seq) AS (VALUES(?, ?, ?))
+    SELECT 1 FROM target WHERE (
       EXISTS (SELECT 1 FROM push_subscriptions s JOIN push_jobs j ON j.subscription_id=s.id
-              WHERE s.session_id=@session AND j.event_key=@event)
+              WHERE s.session_id=target.session AND j.event_key=target.event)
       OR EXISTS (SELECT 1 FROM native_subscriptions s JOIN native_jobs j ON j.subscription_id=s.id
-              WHERE s.session_id=@session AND j.event_key=@event)
+              WHERE s.session_id=target.session AND j.event_key=target.event)
     ) AND (
-      (@event LIKE 'message:%' AND EXISTS (SELECT 1 FROM messages WHERE sequence=@sequence AND is_read=1))
-      OR (@event LIKE 'call:%' AND EXISTS (SELECT 1 FROM calls WHERE sequence=@sequence AND viewed_at IS NOT NULL))
+      (target.event LIKE 'message:%' AND EXISTS (SELECT 1 FROM messages WHERE sequence=target.seq AND is_read=1))
+      OR (target.event LIKE 'call:%' AND EXISTS (SELECT 1 FROM calls WHERE sequence=target.seq AND viewed_at IS NOT NULL))
     )`);
   const service = {
     notificationStatus(session, tags) {
       return {
         dismiss: tags.filter((tag) => {
           const sequence = Number(tag.split(":")[1]);
-          return (
-            Number.isSafeInteger(sequence) &&
-            canDismiss.get({ session: session.id, event: tag, sequence })
-          );
+          return Number.isSafeInteger(sequence) && canDismiss.get(session.id, tag, sequence);
         }),
       };
     },

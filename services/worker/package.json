@@ -1,0 +1,30 @@
+{
+  "name": "@simlink/worker",
+  "version": "0.9.1",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.mjs",
+    "build": "npm run generate && node scripts/build.mjs",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "dev": "npm run build && wrangler dev --local",
+    "deploy:check": "node scripts/deploy.mjs https://sim.example --dry-run",
+    "deploy": "npm run build && node scripts/deploy.mjs",
+    "test:local": "node scripts/check-local.mjs",
+    "bundle": "node scripts/package.mjs",
+    "check": "npm test && npm run deploy:check && npm run test:local && npm run bundle && cd release/deploy && node deploy.mjs https://sim.example --dry-run"
+  },
+  "devDependencies": {
+    "ajv": "8.21.0",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "wrangler": "4.177.0"
+  },
+  "dependencies": {
+    "http_ece": "1.2.0"
+  }
+}

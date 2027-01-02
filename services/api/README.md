@@ -4,10 +4,12 @@ Node.js 22+（容器 Node.js 24）、Fastify 5、better-sqlite3 / SQLite。单�
 
 ## Docker Compose 部署
 
-在本目录运行：
+[Docker 部署手册](../../docs/DOCKER.md) 提供源码与预构建镜像启动、在线备份、空卷恢复和多架构发布步骤。已有部署保持原来的项目名、配置和卷。
+
+首次部署在本目录运行：
 
 ```sh
-cp .env.example .env
+cp -n .env.example .env
 # 编辑 PUBLIC_ORIGIN，例如 https://sim.example.com，不带末尾斜杠。
 docker compose up -d --build --wait
 ```
@@ -52,19 +54,16 @@ ALLOW_INSECURE_LOCAL 仅接受 localhost / 回环地址。内网 HTTP 调试另�
 
 普通 `docker compose restart` / `down` / 重建容器保留数据库，**`down -v` 会删除数据**。升级前备份，后运行 `docker compose up -d --build --wait`。数据库通过 `user_version` 迁移；较旧代码拒绝打开更高版本数据库，不自动降级。
 
-离线一致性备份（先停止写入，保留 SQLite 主库和 WAL 文件一起）：
+在线备份使用正在运行的 API 容器及 SQLite 在线备份接口，包含 WAL 中已提交的数据。脚本按独立目录保存快照和 SHA-256 校验和，恢复只允许使用未启动的空卷。使用预构建部署时在命令前加入 `--prebuilt`，原有 `-p` 项目名用 `COMPOSE_PROJECT_NAME` 指定。
 
-```sh
-mkdir -p backups
-chmod 700 backups
-docker compose stop api
-backup_name="simlink-$(date +%Y%m%d-%H%M%S).tar.gz"
-docker compose run -T --interactive=false --rm --no-deps --entrypoint tar api -czf - -C /data . > "backups/$backup_name"
-docker compose start api
-chmod 600 "backups/$backup_name"
+```bash
+backup=$(./scripts/docker.sh backup)
+printf '%s\n' "$backup"
+# 仅在独立项目中恢复，不启动服务
+COMPOSE_PROJECT_NAME=simlink-recovered ./scripts/docker.sh restore "$backup"
 ```
 
-这些备份包含私密数据；转移离机前需加密。恢复到同版本测试实例时先停止 API，再将备份解包到该实例的 `/data` 卷，保持 UID 1000 可读写，然后启动检查。不要将未经验证的恢复直接覆盖唯一生产卷。网页会话与设备令牌恢复后仍有效，泄漏备份应按凭证泄漏处理。
+备份含敏感数据，移出主机前应加密。单独保护 `.env` 和外部推送密钥。恢复后旧会话和设备令牌可能重新有效，待处理任务也会保留。切换、回滚和原离线归档的处理见 [Docker 手册](../../docs/DOCKER.md)。
 
 本阶段尚未实现短信自动保留期清理、管理员密码重置。短信暂保留至手动运维删除；不能宣称已实现计划中的默认 30 天清理。正式接入真实短信前须在管理体验中明确当前保留策略。
 

@@ -1,0 +1,3 @@
+PUBLIC_ORIGIN=http://127.0.0.1:8787
+# Set a new local-only password (12 to 1024 characters) before starting Wrangler.
+ADMIN_PASSWORD=

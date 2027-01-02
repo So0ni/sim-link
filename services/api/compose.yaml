@@ -3,7 +3,7 @@ services:
     build:
       context: ../..
       dockerfile: services/api/Dockerfile
-    image: simlink-api:local
+    image: ${SIMLINK_BUILD_IMAGE:-simlink-api:local}
     restart: unless-stopped
     init: true
     environment:

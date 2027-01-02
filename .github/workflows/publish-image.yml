@@ -1,0 +1,81 @@
+name: Publish container image
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ghcr-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and test ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Build the API and PWA on the target CPU
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./services/api/package.json").version')
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "v$version" ]] ||
+              { echo "Release tag must match services/api/package.json"; exit 1; }
+          fi
+          tag="ghcr.io/${GITHUB_REPOSITORY,,}:sha-$GITHUB_SHA-$ARCH"
+          docker build --pull --platform "linux/$ARCH" -f services/api/Dockerfile -t "$tag" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$version" .
+          echo "SIMLINK_TEST_IMAGE=$tag" >> "$GITHUB_ENV"
+      - name: Verify persistence, backup and recovery before publishing
+        run: npm --prefix services/api run test:compose
+      - name: Push the verified architecture image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$SIMLINK_TEST_IMAGE"
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Assemble the two native images
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          ref="$image:sha-$GITHUB_SHA"
+          tags=(-t "$ref")
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tags+=(-t "$image:$GITHUB_REF_NAME")
+          fi
+          docker buildx imagetools create "${tags[@]}" "$ref-amd64" "$ref-arm64"
+          docker buildx imagetools inspect "$ref" | tee -a "$GITHUB_STEP_SUMMARY"

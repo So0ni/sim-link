@@ -1,24 +1,13 @@
 import { createNativePushService } from "./modules/native-push/service.mjs";
-import { registerApiRoutes } from "./routes.mjs";
-import metadata from "../package.json" with { type: "json" };
-import { createCallsService } from "./modules/calls/service.mjs";
 import { trustedProxies } from "./platform/trusted-proxies.mjs";
-import { createLoginLimit } from "./modules/auth/login-limit.mjs";
 import { createPushService } from "./modules/push/service.mjs";
 import Fastify from "fastify";
 import { resolve, join } from "node:path";
 import { accessSync } from "node:fs";
 import { openStore } from "./platform/store.mjs";
 import { configureHttp } from "./platform/http.mjs";
-import { createRateLimit } from "./platform/rate-limit.mjs";
-import { createAuthService } from "./modules/auth/service.mjs";
-import { createSessionPolicy } from "./modules/auth/http-policy.mjs";
-import { createDeviceService } from "./modules/devices/service.mjs";
-import { createInboxService } from "./modules/inbox/service.mjs";
-
-import { createSimService } from "./modules/sims/service.mjs";
-
-import { createCommandService } from "./modules/commands/service.mjs";
+import { sendNotification } from "./modules/push/transport.mjs";
+import { createCore, registerRoutes } from "./core.mjs";
 
 // Composition root: lifecycle and wiring only. Business modules do not import this file.
 export function createApp({
@@ -29,7 +18,7 @@ export function createApp({
   webRoot,
   trustedProxyAddresses = "",
   now = Date.now,
-  pushSender,
+  pushSender = sendNotification,
   nativeSenders,
 } = {}) {
   const url = new URL(origin);
@@ -58,24 +47,9 @@ export function createApp({
   app.decorate("store", db);
 
   configureHttp(app, staticRoot);
-  const auth = createAuthService(db, now);
   const nativePush = createNativePushService(db, now, nativeSenders);
   const push = createPushService(db, now, origin, pushSender, nativePush);
-  const rate = createRateLimit(db, now);
-  const commands = createCommandService(db, now);
-  const dependencies = {
-    loginLimit: createLoginLimit(db, now, rate),
-    push,
-    nativePush,
-    auth,
-    sessions: createSessionPolicy(auth, origin),
-    rate,
-    devices: createDeviceService(db, now, origin, commands.deviceRevoked),
-    calls: createCallsService(db, now, push.enqueueCall, nativePush.dismiss),
-    inbox: createInboxService(db, now, push.enqueueMessage, nativePush.dismiss),
-    sims: createSimService(db, now, commands.inventoryChanged),
-    commands,
-  };
+  const dependencies = createCore({ db, now, origin, push, nativePush });
   let expiryTimer, pushTimer;
   app.addHook("onReady", async () => {
     dependencies.commands.expire();
@@ -93,29 +67,6 @@ export function createApp({
     await Promise.all([push.stop(), nativePush.stop()]);
     db.close();
   });
-  registerApiRoutes(app, dependencies);
-  app.get("/healthz", async () => {
-    db.prepare("SELECT 1").get();
-    return { status: "ok" };
-  });
-  app.get("/.well-known/sim-gateway", async () => ({
-    name: "SIMLink",
-    apiVersion: 1,
-    serverVersion: metadata.version,
-    serverId: dependencies.devices.serverId,
-    capabilities: [
-      "sms.receive",
-      "device.heartbeat",
-      "device.unpair",
-      "sim.inventory",
-      "sim.number.v1",
-      "sim.history.v1",
-      "device.identity",
-      "sms.send.v1",
-      "calls.receive.v1",
-      "push.notifications.status.v1",
-      "push.native.v1",
-    ],
-  }));
+  registerRoutes(app, db, dependencies);
   return app;
 }

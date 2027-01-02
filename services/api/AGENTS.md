@@ -4,7 +4,9 @@
 
 ## 实现边界
 
-采用 Node.js ESM、Fastify 和 better-sqlite3 / SQLite 单体服务；容器使用 Node.js 24，精确依赖见 package-lock.json。接口、迁移与可恢复持久状态优先，不无故引入中间件。不能把服务端测试当成真机闭环完成；当前验收证据见 ../../docs/P1-ACCEPTANCE.md。按 modules/auth、devices、inbox 划分业务，routes 不直接操作 SQL，service 拥有功能事务，platform 不反向依赖业务模块。详见 docs/ARCHITECTURE.md。
+Docker 入口采用 Node.js ESM、Fastify 和 better-sqlite3 / SQLite 单体服务；容器使用 Node.js 24，精确依赖见 package-lock.json。接口、迁移与可恢复持久状态优先，不无故引入中间件。不能把服务端测试当成真机闭环完成；当前验收证据见 ../../docs/P1-ACCEPTANCE.md。按 modules/auth、devices、inbox 划分业务，routes 不直接操作 SQL，service 拥有功能事务，platform 不反向依赖业务模块。详见 docs/ARCHITECTURE.md。
+
+`src/core.mjs` 和业务模块由 Cloudflare Workers 共用。只在 Node 入口引入本地文件、原生数据库或 HTTP/2 客户端，Worker 使用单独的存储和网络适配。修改表结构后同步检查 Worker 生成与双向迁移。共享逻辑按仓库根目录的 `npm run check` 和 `npm run worker:check` 验证。
 
 ## 认证与数据
 
@@ -25,5 +27,7 @@
 ## 验证
 
 本目录使用 `npm ci`、`npm test`、`npm start`；部署使用 `docker compose up -d --build --wait`；同一镜像托管 PWA，HTTPS 由主机已有代理负责，不在 Compose 提供代理或发布 80/443。`npm run test:compose` 使用独立项目和虚构数据验证容器重建持久化，结束仅删除自己的测试卷。小内存服务器可用 `compose.prebuilt.yaml` 加载开发机构建的目标架构镜像，仅绑定回环，复用已有代理/Tunnel；服务器不执行构建。初始化管理员、配置、迁移与备份见 [README](README.md)，接口语义见 [API v1](../../docs/API-V1.md)。不得将测试清理命令作用于用户部署的数据卷。
+
+Docker 交付约定见 [部署手册](../../docs/DOCKER.md)。保持服务名 `api`、`.env`、项目名及 `simlink-data:/data` 兼容。备份通过 SQLite 一致性快照生成，恢复只写未运行的空卷，不就地覆盖。使用已有本地镜像验证时指定 `SIMLINK_TEST_IMAGE` 后运行 `npm run test:compose`。镜像发布仅允许显式手动运行或匹配版本的发布标签，普通分支推送不发布。
 
 行为变更按需覆盖：未授权读取、会话续期/撤销并发、配对码重用、重复事件、重复发件请求、领取/取消竞争、命令过期、数据库迁移和通知失败。外部短信与通知测试默认使用 mock，不产生真实发送副作用。仅当任务明确包含真实联调时使用指定测试环境。

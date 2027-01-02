@@ -1,5 +1,7 @@
 # SIMLink 产品与实施计划
 
+0.9.1 将 0.8.3 的 Docker 交付、0.9.0 的 Workers 适配和双向迁移合并交付。两种部署共享 API v1、SQLite v14 及业务事务。参见[容器部署](DOCKER.md)、[Workers](../services/worker/README.md)和[迁移](MIGRATION.md)。本地 workerd 及 Docker 回归使用虚构数据，真实 Cloudflare 账户、配额、蜂窝和推送通道需部署后另行验收。
+
 0.8.2 为 Android 网关增加自动补漏、手动补录和收件去重。系统收件箱仅在获准后读取。网关本地库升至 v9，服务端仍为 v14。现有网关页简化操作并支持翻阅更早记录。范围与限制见[网关说明](../gateways/android/README.md#短信补漏)。
 
 0.8.1 为原生客户端增加可选推送。服务端升级到 SQLite v14，网关继续使用 v8。当前交付为源码、构建和测试，未部署到用户服务器。真实签名、系统通知、蜂窝收发和长期后台行为需在目标设备上验证。

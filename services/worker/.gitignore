@@ -1,0 +1,13 @@
+node_modules/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+dist/
+generated/
+wrangler.local.*
+release/
+*.sqlite*
+*.db*
+*.p8
+*.pem
+*.secrets.json

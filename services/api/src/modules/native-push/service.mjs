@@ -44,8 +44,8 @@ export function createNativePushService(db, now, senders = {}) {
   const lookup = db.prepare(`SELECT j.*,n.platform,n.token,n.session_id FROM native_jobs j
     JOIN native_subscriptions n ON n.id=j.subscription_id
     JOIN sessions s ON s.id=n.session_id
-    WHERE j.subscription_id=@sub AND j.event_key=@eventKey AND j.state='pending'
-    AND s.expires_at>@stamp AND j.expires_at>@stamp`);
+    WHERE j.subscription_id=? AND j.event_key=? AND j.state='pending'
+    AND MIN(s.expires_at,j.expires_at)>?`);
   const reserve = db.prepare(
     "UPDATE native_jobs SET attempts=attempts+1,next_at=? WHERE subscription_id=? AND event_key=?",
   );
@@ -56,7 +56,7 @@ export function createNativePushService(db, now, senders = {}) {
   const read = db.prepare("SELECT 1 FROM messages WHERE sequence=? AND is_read=1");
   const viewed = db.prepare("SELECT 1 FROM calls WHERE sequence=? AND viewed_at IS NOT NULL");
   async function deliver({ sub, eventKey }) {
-    const current = () => lookup.get({ sub, eventKey, stamp: now() });
+    const current = () => lookup.get(sub, eventKey, now());
     const job = current();
     if (!job) return;
     const { session_id: sessionId, action, platform } = job;

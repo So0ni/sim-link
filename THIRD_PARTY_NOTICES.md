@@ -10,6 +10,8 @@ SIMLink 自有代码使用根目录 MIT；第三方组件保留原许可证，�
 | --- | --- |
 | Fastify、@fastify/static、better-sqlite3 | MIT |
 | web-push | MPL-2.0 |
+| http_ece、Ajv、esbuild、Miniflare | MIT |
+| Wrangler | MIT OR Apache-2.0 |
 | React、React DOM、React 类型声明 | MIT |
 | @phosphor-icons/react | MIT |
 | qrcode.react | ISC |
