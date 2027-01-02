@@ -130,44 +130,31 @@ struct BrandMark: View {
 }
 
 struct LoginView: View {
+    private enum Field: Hashable { case address, password }
     @Bindable var account: Account
     @State private var password = ""
     @State private var forgetting = false
-    @FocusState private var focused: Bool
+    @FocusState private var focused: Field?
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 26) {
+            VStack(spacing: 24) {
                 VStack(spacing: 12) {
                     BrandMark()
                     Text("SIMLink").font(.largeTitle.bold())
-                    Text("连接你的短信与来电").foregroundStyle(.secondary)
                 }
-                .padding(.vertical, 24)
+                .padding(.vertical, 20)
                 if account.reconnect {
                     Label(account.address, systemImage: "lock.shield")
                     Button("重新连接") { Task { await account.restore() } }
                         .buttonStyle(.glassProminent).controlSize(.large)
-                    Button("移除此设备上的登录信息", role: .destructive) { forgetting = true }
-                        .confirmationDialog("本机缓存将清除，服务器会话仍有效。请在其他客户端撤销会话。",
+                    Button("移除本机登录", role: .destructive) { forgetting = true }
+                        .confirmationDialog("清除本机缓存？服务器会话仍有效，请在其他客户端撤销。",
                                             isPresented: $forgetting, titleVisibility: .visible) {
-                            Button("移除登录信息", role: .destructive) { account.forget() }
+                            Button("移除本机登录", role: .destructive) { account.forget() }
                         }
                 } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("服务器地址", systemImage: "server.rack").font(.subheadline.weight(.medium))
-                        TextField("服务器地址", text: $account.address,
-                                  prompt: Text(verbatim: "https://sim.example.com").foregroundColor(.secondary))
-                            .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never)
-                            .autocorrectionDisabled().submitLabel(.next).onSubmit { focused = true }
-                            .loginField()
-                        Label("管理员密码", systemImage: "key").font(.subheadline.weight(.medium)).padding(.top, 12)
-                        SecureField("管理员密码", text: $password, prompt: Text("输入密码").foregroundColor(.secondary))
-                            .textContentType(.password).focused($focused).submitLabel(.go)
-                            .onSubmit { connect() }.loginField()
-                        Label("仅连接可信的 HTTPS 服务", systemImage: "lock.fill")
-                            .font(.footnote).foregroundStyle(.secondary).padding(.top, 6)
-                    }
+                    fields.disabled(account.busy)
                     Button(action: connect) {
                         HStack {
                             if account.busy { ProgressView().tint(.white) }
@@ -175,9 +162,11 @@ struct LoginView: View {
                         }.frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.glassProminent).controlSize(.large)
-                    .disabled(account.address.isEmpty || password.isEmpty || account.busy)
+                    .disabled(account.address.trimmed.isEmpty || password.isEmpty || account.busy)
                 }
-                if let error = account.error { Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.red) }
+                if let error = account.error {
+                    Label(error, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(.red)
+                }
             }
             .frame(maxWidth: 460).padding(.horizontal, 24).padding(.vertical, 36)
             .frame(maxWidth: .infinity)
@@ -189,16 +178,43 @@ struct LoginView: View {
         }
     }
 
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("HTTPS 服务器", systemImage: "server.rack").font(.subheadline.weight(.medium))
+            HStack(spacing: 4) {
+                TextField("服务器地址", text: $account.address,
+                          prompt: Text(verbatim: "https://sim.example.com").foregroundColor(.secondary))
+                    .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never)
+                    .autocorrectionDisabled().submitLabel(.next).focused($focused, equals: .address)
+                    .onSubmit { focused = .password }
+                if focused == .address && !account.address.isEmpty {
+                    Button("清除服务器地址", systemImage: "xmark.circle.fill") { account.address = "" }
+                        .labelStyle(.iconOnly).foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44)
+                }
+            }
+            .loginField(active: focused == .address)
+            Label("管理员密码", systemImage: "key").font(.subheadline.weight(.medium)).padding(.top, 12)
+            SecureField("管理员密码", text: $password, prompt: Text("输入密码").foregroundColor(.secondary))
+                .textContentType(.password).focused($focused, equals: .password).submitLabel(.go)
+                .onSubmit { connect() }.loginField(active: focused == .password)
+        }
+    }
+
     private func connect() {
-        guard !password.isEmpty, !account.address.isEmpty, !account.busy else { return }
-        focused = false
+        guard !password.isEmpty, !account.address.trimmed.isEmpty, !account.busy else { return }
+        focused = nil
         Task { await account.login(password); if account.session != nil { password = "" } }
     }
 }
 
 private extension View {
-    func loginField() -> some View {
-        padding(15).background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 15))
-            .overlay { RoundedRectangle(cornerRadius: 15).stroke(Color.secondary.opacity(0.24)) }
+    func loginField(active: Bool) -> some View {
+        padding(.horizontal, 15).frame(minHeight: 52)
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 15))
+            .overlay {
+                RoundedRectangle(cornerRadius: 15)
+                    .stroke(active ? Color.brandInk : Color.secondary.opacity(0.24), lineWidth: active ? 1.5 : 1)
+                    .allowsHitTesting(false)
+            }
     }
 }

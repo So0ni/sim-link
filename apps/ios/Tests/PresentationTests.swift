@@ -2,6 +2,23 @@ import SwiftUI
 import XCTest
 @testable import SIMLink
 
+private final class DisplayEndpoint: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        guard let url = request.url, url.path == "/api/v1/devices/recoverable", request.httpMethod == "GET",
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+                                             headerFields: ["Content-Type": "application/json"]) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
+            return
+        }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(#"{"devices":[]}"#.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
 // Only this XCTest target contains display fixtures. No external credentials, HTTP calls or APNs.
 final class PresentationTests: XCTestCase {
     @MainActor
@@ -22,7 +39,7 @@ final class PresentationTests: XCTestCase {
 
         let credentials = Credentials(origin: "https://sim.example.com", cookie: "", sessionID: "demo")
         let cache = try LocalStore(credentials, memoryOnly: true)
-        let api = try API(credentials.origin)
+        let api = try API(credentials.origin, protocolClasses: [DisplayEndpoint.self])
         defer { api.stop() }
         let sample = fixture()
         try cache.save(sample, as: "recent")
@@ -38,6 +55,11 @@ final class PresentationTests: XCTestCase {
                 }
         }
         try await capture(thread.environment(workspace), in: window, name: "Conversation")
+        workspace.composeSIM = "id-0"
+        workspace.composeRecipient = "+1 202 555 0108"
+        workspace.composeText = "好的，北门见！"
+        try await capture(ComposeView(submitted: { _ in }).environment(workspace), in: window, name: "Compose")
+        try await capture(MainTabs(initial: .devices).environment(workspace), in: window, name: "Devices")
         window.overrideUserInterfaceStyle = .dark
         try await capture(MainTabs(initial: .calls).environment(workspace), in: window, name: "Calls")
         try await capture(MainTabs(initial: .settings).environment(workspace), in: window, name: "Settings")

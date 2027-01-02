@@ -3,6 +3,7 @@ import SwiftUI
 struct ConversationView: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let route: MessageRoute
     @State private var seen = Set<Int>()
     @State private var visible = Set<Int>()
@@ -55,7 +56,7 @@ struct ConversationView: View {
             .overlay(alignment: .bottomTrailing) {
                 if !atBottom {
                     Button("最新消息", systemImage: "arrow.down") {
-                        withAnimation { reader.scrollTo("end", anchor: .bottom) }
+                        withAnimation(reduceMotion ? nil : .snappy) { reader.scrollTo("end", anchor: .bottom) }
                     }.labelStyle(.iconOnly).buttonStyle(.glass).controlSize(.large).padding()
                 }
             }
@@ -70,7 +71,7 @@ struct ConversationView: View {
             }
             .onChange(of: phase) { markVisible() }
             .onChange(of: events.last?.id) {
-                if atBottom { withAnimation { reader.scrollTo("end", anchor: .bottom) } }
+                if atBottom { withAnimation(reduceMotion ? nil : .snappy) { reader.scrollTo("end", anchor: .bottom) } }
             }
             .safeAreaInset(edge: .bottom) { composer }
         }
@@ -79,7 +80,7 @@ struct ConversationView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 1) {
-                    Text(displayNumber(events)).font(.headline).lineLimit(1)
+                    Text(displayNumber(events)).font(.headline).lineLimit(1).truncationMode(.middle)
                     SIMLabel(device: route.key.deviceId, key: route.key.simKey)
                 }
             }
@@ -125,16 +126,16 @@ struct ConversationView: View {
             if workspace.pending != nil {
                 PendingRow().padding().glassEffect(.regular, in: .rect(cornerRadius: 22))
             } else if Phone.international(route.key.number) == nil {
-                hint("此号码不支持回复，请使用带国家区号的完整号码。")
+                hint("仅支持回复完整国际号码")
             } else if let original, original.state == "active" {
                 if workspace.snapshot.canSend(original) {
                     GlassEffectContainer(spacing: 8) {
                         HStack(alignment: .bottom, spacing: 8) {
                             TextField("短信正文", text: text,
-                                      prompt: Text("使用原 SIM 回复").foregroundColor(.secondary), axis: .vertical)
+                                      prompt: Text("回复短信").foregroundColor(.secondary), axis: .vertical)
                                 .lineLimit(1...5).padding(.horizontal, 16).padding(.vertical, 12)
                                 .glassEffect(.regular, in: .rect(cornerRadius: 24))
-                            Button("使用原 SIM 发送短信", systemImage: "arrow.up") {
+                            Button("使用 \(workspace.name(original)) 发送短信", systemImage: "arrow.up") {
                                 Task {
                                     _ = await workspace.send(sim: original, number: route.key.number,
                                                              text: text.wrappedValue, replyingTo: route.key)
@@ -147,11 +148,10 @@ struct ConversationView: View {
                         }
                     }
                     if text.wrappedValue.unicodeScalars.count > 1400 {
-                        Text("\(text.wrappedValue.unicodeScalars.count) / 1600")
-                            .foregroundStyle(.secondary).font(.caption)
+                        MessageLength(count: text.wrappedValue.unicodeScalars.count)
                     }
                     if route.reply != nil && !text.wrappedValue.isEmpty {
-                        Text("请核对原 SIM 和号码，点击箭头后才会发送。")
+                        Text("通知回复草稿，请核对原 SIM 和号码。")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 } else { hint("请在留守手机开启远程发送") }
@@ -172,10 +172,14 @@ private struct Bubble: View {
     var body: some View {
         switch event {
         case .received:
-            bubble(outgoing: false)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 40)
+            VStack(alignment: .leading, spacing: 5) {
+                bubble(outgoing: false)
+                Text(event.at.timestamp, style: .time)
+                    .font(.caption).foregroundStyle(.secondary).padding(.leading, 5)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 40)
         case .sent(let command):
-            VStack(alignment: .trailing, spacing: 4) {
+            VStack(alignment: .trailing, spacing: 2) {
                 bubble(outgoing: true)
                 CommandFooter(command: command)
             }
@@ -184,19 +188,15 @@ private struct Bubble: View {
     }
 
     private func bubble(outgoing: Bool) -> some View {
-        VStack(alignment: outgoing ? .trailing : .leading, spacing: 5) {
-            Text(event.body.isEmpty ? "（空短信）" : event.body)
-                .textSelection(.enabled).padding(.horizontal, 14).padding(.vertical, 11)
-                .foregroundStyle(outgoing ? Color.white : Color.primary)
-                .background(outgoing ? Color.brand : Color(.secondarySystemBackground),
-                            in: .rect(cornerRadius: 19))
-                .overlay {
-                    if focused { RoundedRectangle(cornerRadius: 19).stroke(.orange, lineWidth: 2) }
-                }
-                .contextMenu { CopyAction(value: event.body) }
-            Text(event.at.timestamp, style: .time)
-                .font(.caption2).foregroundStyle(.secondary)
-        }
+        Text(event.body.isEmpty ? "（空短信）" : event.body)
+            .textSelection(.enabled).padding(.horizontal, 14).padding(.vertical, 11)
+            .foregroundStyle(outgoing ? Color.white : Color.primary)
+            .background(outgoing ? Color.brand : Color(.secondarySystemBackground),
+                        in: .rect(cornerRadius: 19))
+            .overlay {
+                if focused { RoundedRectangle(cornerRadius: 19).stroke(.orange, lineWidth: 2) }
+            }
+            .contextMenu { CopyAction(value: event.body) }
     }
 }
 
@@ -221,12 +221,20 @@ private struct CommandFooter: View {
         Button {
             details.toggle()
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
+                Text(command.createdAt.timestamp, style: .time)
+                    .foregroundStyle(.secondary).monospacedDigit().fixedSize()
                 if command.state == "sent" { Image(systemName: "checkmark") }
-                Text(command.status)
+                Text(command.status).multilineTextAlignment(.trailing)
                 Image(systemName: details ? "chevron.up" : "chevron.down")
-            }.font(.caption).foregroundStyle(color)
-        }.frame(minHeight: 32)
+                    .accessibilityHidden(true)
+            }
+            .font(.caption).foregroundStyle(color).padding(.horizontal, 5)
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(details ? "已展开" : "已折叠")
+        .accessibilityHint("查看发件详情")
         if details {
             VStack(alignment: .trailing, spacing: 5) {
                 if command.state == "pending" {
@@ -237,7 +245,7 @@ private struct CommandFooter: View {
                         }
                 }
                 if ["unknown", "partial"].contains(command.state) {
-                    Text("请先向收件人核对，系统不会自动重发。")
+                    Text("请向收件人核对，不会自动重发。")
                 }
                 ForEach(command.parts.indices, id: \.self) { i in
                     let code = command.parts[i]

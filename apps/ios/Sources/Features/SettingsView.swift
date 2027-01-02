@@ -15,8 +15,8 @@ struct SettingsView: View {
                         .frame(width: 48, height: 48)
                         .background(Color.brand.gradient, in: .rect(cornerRadius: 13))
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(workspace.api.origin).lineLimit(2).font(.headline)
-                        if let date = workspace.snapshot.lastSync {
+                        Text(workspace.api.origin).font(.headline).textSelection(.enabled)
+                        if let date = workspace.snapshot.lastSync, !workspace.missedRefresh {
                             Text("上次同步 \(date.formatted(date: .abbreviated, time: .shortened))")
                                 .font(.caption).foregroundStyle(.secondary)
                         } else { Text("已登录").font(.caption).foregroundStyle(.secondary) }
@@ -26,7 +26,11 @@ struct SettingsView: View {
             }
             Section {
                 NavigationLink { NotificationSettings() } label: {
-                    Label("通知与快捷回复", systemImage: "bell.badge.fill")
+                    LabeledContent {
+                        Text(workspace.credentials.subscription != nil ? "已订阅" :
+                            (Notifications.configured ? "未订阅" : "未配置"))
+                        .font(.subheadline)
+                    } label: { Label("通知与快捷回复", systemImage: "bell.badge.fill") }
                 }
                 NavigationLink { SessionsView() } label: {
                     Label("登录设备", systemImage: "lock.shield.fill")
@@ -37,10 +41,10 @@ struct SettingsView: View {
                     .disabled(workspace.isSyncing)
                     .confirmationDialog("清空最近记录？", isPresented: $clearing, titleVisibility: .visible) {
                         Button("清空缓存", role: .destructive) { workspace.clearRecent() }
-                    } message: { Text("不会删除服务器记录和待核对的发送请求。重新同步后将恢复显示。") }
-                LabeledContent("SIMLink", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-            } footer: {
-                Text("近期记录仅在本机加密保存。退出登录后移除本机缓存和通知。")
+                    } message: { Text("仅清除本机加密缓存，保留服务器记录和待核对的发件。") }
+                LabeledContent {
+                    Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                } label: { Label("SIMLink", systemImage: "info.circle") }
             }
             Section {
                 Button(signingOut ? "正在退出…" : "退出登录", role: .destructive) { loggingOut = true }
@@ -51,7 +55,9 @@ struct SettingsView: View {
                             Task { await workspace.logout(); signingOut = false }
                         }
                     } message: {
-                        Text(workspace.pending == nil ? "不会影响留守手机。" : "仍有未核对的短信，请先核对原请求。退出后请勿直接重发。")
+                        Text(workspace.pending == nil
+                            ? "将清除本机缓存和通知，留守手机继续同步。"
+                            : "仍有待核对短信。退出将清除本机缓存和通知，请先核对，勿直接重发。")
                     }
             }
         }
@@ -70,7 +76,7 @@ private struct NotificationSettings: View {
         List {
             Section {
                 if let id = workspace.credentials.subscription {
-                    Label("已订阅此设备", systemImage: "checkmark.circle")
+                    Label("此 iPhone 已订阅", systemImage: "checkmark.circle")
                     Button("发送测试通知") {
                         busy = true
                         Task {
@@ -81,14 +87,14 @@ private struct NotificationSettings: View {
                             } catch { workspace.show(error) }
                         }
                     }
-                    if testSent { Text("测试已提交，请查看系统通知中心。").font(.footnote) }
+                    if testSent { Text("测试通知已提交").font(.footnote) }
                     Button("停止接收通知", role: .destructive) {
                         busy = true
                         Task { await workspace.disableNotifications(); busy = false }
                     }
                 } else if !Notifications.configured {
-                    Label("此构建未启用 APNs", systemImage: "bell.slash")
-                    Text("使用带推送权限的签名版本即可开启。不影响前台收发短信。").font(.footnote)
+                    Label("此版本未启用 APNs", systemImage: "bell.slash")
+                    Text("需安装带推送权限的签名版本。").font(.footnote)
                 } else if let supported {
                     if supported {
                         Button(notifications.requested ? "正在注册…" : "开启此设备的通知") {
@@ -105,7 +111,9 @@ private struct NotificationSettings: View {
                     }
                 }
             } header: { Text("新短信与未接来电") } footer: {
-                Text("通知不包含短信正文。长按通知回复后，解锁并在应用内确认原 SIM 和收件号码，点击发送才会提交。")
+                if workspace.credentials.subscription != nil || supported == true {
+                    Text("通知隐藏正文。长按回复只生成草稿，需解锁确认发送。")
+                }
             }.disabled(busy)
         }
         .navigationTitle("通知与快捷回复").navigationBarTitleDisplayMode(.inline)
@@ -143,14 +151,17 @@ private struct SessionsView: View {
                     }
                     Spacer()
                     if session.current { Text("当前设备").foregroundStyle(.secondary).font(.subheadline) }
-                    else { Button("撤销", role: .destructive) { revoking = session } }
+                    else {
+                        Button("撤销", role: .destructive) { revoking = session }
+                            .buttonStyle(.borderless).accessibilityLabel("撤销 \(session.name) 的登录")
+                    }
                 }
             }
         }
         .navigationTitle("登录设备")
         .task { await load() }
         .refreshable { await load() }
-        .confirmationDialog("撤销此登录？", isPresented: Binding(
+        .confirmationDialog("撤销 \(revoking?.name ?? "此设备") 的登录？", isPresented: Binding(
             get: { revoking != nil }, set: { if !$0 { revoking = nil } }
         ), titleVisibility: .visible, presenting: revoking) { item in
             Button("撤销登录", role: .destructive) {

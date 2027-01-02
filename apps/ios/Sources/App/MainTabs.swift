@@ -24,7 +24,7 @@ struct MainTabs: View {
         TabView(selection: $tab) {
             Tab("短信", systemImage: "message.fill", value: Area.inbox) {
                 NavigationStack(path: $messages) {
-                    InboxView(compose: { composing = true })
+                    InboxView(compose: { composing = true }, showDevices: { tab = .devices })
                         .navigationDestination(for: MessageRoute.self) { ConversationView(route: $0) }
                 }
             }.badge(workspace.unread)
@@ -111,39 +111,48 @@ struct SyncNotice: View {
                 HStack {
                     Image(systemName: "wifi.exclamationmark")
                     VStack(alignment: .leading) {
-                        Text("同步中断，轻点重试").fontWeight(.medium)
+                        Text(workspace.isSyncing ? "正在同步…" : "同步中断").fontWeight(.medium)
                         if let last = workspace.snapshot.lastSync {
                             Text("上次同步 \(last.formatted(date: .abbreviated, time: .shortened))")
                                 .foregroundStyle(.secondary)
                         }
                     }
                     Spacer()
-                    Image(systemName: "arrow.clockwise")
+                    Label("重试", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
                 }.font(.subheadline)
             }
             .disabled(workspace.isSyncing)
+            .accessibilityHint("重新同步")
         }
     }
 }
 
 struct CardStrip: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(Workspace.self) private var workspace
     @Binding var selection: String?
     @Namespace private var indicator
     private var active: [SIM] { workspace.snapshot.sims.filter { $0.state == "active" } }
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 22) {
-                item(nil, title: "全部 SIM")
-                ForEach(active) { card in
-                    item(card.id, title: workspace.name(card), color: .card(card))
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                HStack(spacing: 22) {
+                    item(nil, title: "全部 SIM").id("")
+                    ForEach(active) { card in
+                        item(card.id, title: workspace.name(card), color: .card(card)).id(card.id)
+                    }
+                    item("history", title: "历史与未知").id("history")
                 }
-                item("history", title: "历史与未知")
+                .padding(.horizontal, 20)
             }
-            .padding(.horizontal, 20)
+            .scrollIndicators(.hidden)
+            .onChange(of: selection) {
+                withAnimation(reduceMotion ? nil : .snappy) {
+                    reader.scrollTo(selection ?? "", anchor: .center)
+                }
+            }
         }
-        .scrollIndicators(.hidden)
         .onChange(of: active.map(\.id)) {
             if let selection, selection != "history", !active.contains(where: { $0.id == selection }) {
                 self.selection = nil
@@ -153,7 +162,7 @@ struct CardStrip: View {
 
     private func item(_ id: String?, title: String, color: Color? = nil) -> some View {
         Button {
-            withAnimation(.snappy) { selection = id }
+            withAnimation(reduceMotion ? nil : .snappy) { selection = id }
         } label: {
             HStack(spacing: 6) {
                 if let color { Circle().fill(color).frame(width: 7, height: 7) }
@@ -186,6 +195,33 @@ struct SIMLabel: View {
     }
 }
 
+/// Keep the full number visible when Dynamic Type leaves too little room for the clock.
+struct RecordHeading: View {
+    let title: String
+    let time: Int
+    var emphasized = false
+    var color = Color.primary
+
+    private var name: some View {
+        Text(title).font(.body.weight(emphasized ? .semibold : .medium)).foregroundStyle(color)
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                name.fixedSize()
+                Spacer(minLength: 0)
+                RowTime(time: time).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                name.lineLimit(2).truncationMode(.middle)
+                RowTime(time: time)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct RowTime: View {
     let time: Int
     var body: some View {
@@ -203,6 +239,8 @@ struct CopyAction: View {
             UIPasteboard.general.setItems([["public.utf8-plain-text": value]], options: [
                 .localOnly: true, .expirationDate: Date().addingTimeInterval(120)
             ])
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            UIAccessibility.post(notification: .announcement, argument: "已复制")
         }
     }
 }

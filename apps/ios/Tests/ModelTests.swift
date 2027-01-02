@@ -32,6 +32,24 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(keys[0], RecordKey(device: "a", sim: "old", sender: "+1 (202) 555-0108"))
     }
 
+    func testSearchRoutesAndCopiesTheSameMatchingMessage() throws {
+        func incoming(_ sequence: Int, _ body: String) -> Incoming {
+            Incoming(sequence: sequence, receivedAt: sequence, deviceId: "phone", sender: "+1 202 555 0108",
+                     body: body, simKey: "work", subscriptionId: 2, readVersion: 0, isRead: false)
+        }
+        let items = [incoming(1, "周六看展"), incoming(2, "看展改到周日"), incoming(3, "北门见")]
+        let thread = try XCTUnwrap(ThreadSummary.collect(messages: items, commands: []).first)
+        let hit = try XCTUnwrap(ThreadPreview(thread, search: "看展"))
+        XCTAssertEqual(hit.target, "message:2")
+        XCTAssertEqual(hit.item.body, items[1].body)
+        XCTAssertEqual(hit.id, items[1].key)
+        let number = try XCTUnwrap(ThreadPreview(thread, search: "(202) 555-0108"))
+        XCTAssertNil(number.target)
+        XCTAssertEqual(number.item.body, items[2].body)
+        XCTAssertNil(ThreadPreview(thread, search: "未匹配"))
+        XCTAssertNil(ThreadPreview(thread, search: "-"))
+    }
+
     func testReadVersionAndViewedTimeNeverRegress() {
         var snapshot = Snapshot()
         snapshot.messages[1] = Incoming(sequence: 1, receivedAt: 1, deviceId: "a", sender: "Test", body: "Sample",

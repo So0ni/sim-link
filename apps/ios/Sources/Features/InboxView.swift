@@ -1,19 +1,41 @@
 import SwiftUI
 
+// A search hit supplies the row, navigation anchor and copy action together.
+struct ThreadPreview: Identifiable {
+    let thread: ThreadSummary
+    let item: Entry
+    let target: String?
+    var id: RecordKey { thread.id }
+
+    init?(_ thread: ThreadSummary, search: String) {
+        self.thread = thread
+        if !search.isEmpty, let hit = thread.timeline.last(where: { $0.body.localizedStandardContains(search) }) {
+            item = hit
+            target = hit.id
+        } else {
+            let number = Phone.digits(search)
+            guard search.isEmpty || thread.id.number.localizedStandardContains(search) ||
+                (!number.isEmpty && thread.id.number.localizedStandardContains(number)) else { return nil }
+            item = thread.last
+            target = nil
+        }
+    }
+}
+
 struct InboxView: View {
     @Environment(Workspace.self) private var workspace
     var compose: () -> Void
+    var showDevices: () -> Void = {}
     @State private var search = ""
     @State private var selection: String?
     @State private var unreadOnly = false
 
-    private var results: [ThreadSummary] {
-        workspace.threads.filter { thread in
+    private var results: [ThreadPreview] {
+        workspace.threads.compactMap { thread in
             let key = thread.id
-            return workspace.snapshot.matches(device: key.deviceId, key: key.simKey, filter: selection)
-                && (!unreadOnly || !thread.unread.isEmpty)
-                && (search.isEmpty || key.number.localizedStandardContains(search)
-                    || thread.timeline.contains { $0.body.localizedStandardContains(search) })
+            guard workspace.snapshot.matches(device: key.deviceId, key: key.simKey, filter: selection),
+                  !unreadOnly || !thread.unread.isEmpty else { return nil }
+            return ThreadPreview(thread, search: search)
         }
     }
 
@@ -26,25 +48,13 @@ struct InboxView: View {
             if workspace.pending != nil {
                 PendingRow()
             }
-            if rows.isEmpty {
-                if workspace.isSyncing && workspace.snapshot.lastSync == nil {
-                    HStack { Spacer(); ProgressView("正在读取短信…"); Spacer() }
-                        .listRowSeparator(.hidden)
-                } else {
-                    let filtered = !search.isEmpty || selection != nil || unreadOnly
-                    ContentUnavailableView(filtered ? "没有匹配的短信" : "还没有短信",
-                        systemImage: filtered ? "magnifyingglass" : "bubble.left.and.bubble.right",
-                        description: Text(filtered ? "试试其他关键词或筛选条件。" : "在设备页配对留守手机后，新的短信会出现在这里。"))
-                        .listRowSeparator(.hidden)
-                }
-            }
-            ForEach(rows) { thread in
-                threadLink(thread)
-            }
+            if rows.isEmpty { emptyState.listRowSeparator(.hidden) }
+            ForEach(rows) { result in threadLink(result) }
         }
         .listStyle(.plain)
         .navigationTitle(unreadOnly ? "未读短信" : "短信")
         .searchable(text: $search, prompt: "号码或短信内容")
+        .scrollDismissesKeyboard(.interactively)
         .refreshable { await workspace.refresh() }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -60,11 +70,36 @@ struct InboxView: View {
         }
     }
 
-    private func threadLink(_ thread: ThreadSummary) -> some View {
-        let match = search.isEmpty ? nil : thread.timeline.last { $0.body.localizedStandardContains(search) }
+    @ViewBuilder private var emptyState: some View {
+        if workspace.isSyncing && workspace.snapshot.lastSync == nil {
+            ProgressView("正在读取短信…").frame(maxWidth: .infinity)
+        } else if !search.isEmpty || selection != nil || unreadOnly {
+            ContentUnavailableView {
+                Label(unreadOnly && search.isEmpty ? "没有未读短信" : "没有匹配的短信", systemImage: "magnifyingglass")
+            } description: {
+                EmptyView()
+            } actions: {
+                Button("清除筛选") { search = ""; selection = nil; unreadOnly = false }
+                    .buttonStyle(.glass)
+            }
+        } else {
+            ContentUnavailableView {
+                Label("暂无短信", systemImage: "bubble.left.and.bubble.right")
+            } description: {
+                EmptyView()
+            } actions: {
+                if workspace.snapshot.devices.isEmpty && workspace.snapshot.lastSync != nil && !workspace.missedRefresh {
+                    Button("配对留守手机", action: showDevices).buttonStyle(.glassProminent)
+                }
+            }
+        }
+    }
+
+    private func threadLink(_ result: ThreadPreview) -> some View {
+        let thread = result.thread
         let unread = thread.unread
-        return NavigationLink(value: MessageRoute(key: thread.id, target: match?.id)) {
-            ThreadRow(thread: thread, preview: match ?? thread.last)
+        return NavigationLink(value: MessageRoute(key: result.id, target: result.target)) {
+            ThreadRow(thread: thread, preview: result.item)
         }
         .swipeActions(edge: .leading) {
             if !thread.messages.isEmpty {
@@ -76,13 +111,15 @@ struct InboxView: View {
             }
         }
         .contextMenu {
-            CopyAction(value: thread.last.body)
-            CopyAction(value: thread.id.number, label: "复制发件人")
+            CopyAction(value: result.item.body)
+            CopyAction(value: result.id.number, label: "复制号码")
         } preview: {
             VStack(alignment: .leading, spacing: 12) {
-                Text(thread.id.number).font(.headline)
-                ForEach(thread.timeline.suffix(3)) { row in
-                    Text(row.body).lineLimit(4)
+                Text(result.id.number).font(.headline)
+                if result.target != nil {
+                    Text(result.item.body).lineLimit(8)
+                } else {
+                    ForEach(thread.timeline.suffix(3)) { row in Text(row.body).lineLimit(4) }
                 }
             }.padding().frame(maxWidth: 300, alignment: .leading)
         }
@@ -91,39 +128,46 @@ struct InboxView: View {
 
 private struct ThreadRow: View {
     @Environment(Workspace.self) private var workspace
+    @Environment(\.dynamicTypeSize) private var typeSize
     let thread: ThreadSummary
     let preview: Entry
 
     var body: some View {
         let key = thread.id
         let card = workspace.snapshot.sim(device: key.deviceId, key: key.simKey)
+        let unread = thread.unread.count
         HStack(alignment: .top, spacing: 12) {
-            ZStack {
-                Circle().fill(Color.card(card).opacity(0.12))
-                if key.number.first?.isLetter == true {
-                    Text(String(key.number.prefix(1)).uppercased()).font(.title3.weight(.medium))
-                } else {
-                    Image(systemName: "person.fill").font(.title3)
+            if !typeSize.isAccessibilitySize {
+                ZStack {
+                    Circle().fill(Color.card(card).opacity(0.12))
+                    if key.number.first?.isLetter == true {
+                        Text(String(key.number.prefix(1)).uppercased()).font(.title3.weight(.medium))
+                    } else {
+                        Image(systemName: "person.fill").font(.title3)
+                    }
                 }
+                .foregroundStyle(Color.card(card)).frame(width: 44, height: 44)
+                .accessibilityHidden(true)
             }
-            .foregroundStyle(Color.card(card)).frame(width: 44, height: 44)
-            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
-                HStack {
-                    Text(thread.messages.last?.sender ?? key.number).font(.headline).lineLimit(1)
-                    Spacer(minLength: 6)
-                    RowTime(time: preview.at)
+                RecordHeading(title: thread.messages.last?.sender ?? key.number, time: preview.at, emphasized: unread > 0)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    if case .sent(let command) = preview {
+                        Image(systemName: "arrow.up.right").font(.caption.bold())
+                            .foregroundStyle(Color.brandInk).accessibilityLabel("发件，\(command.status)")
+                    }
+                    Text(preview.body.isEmpty ? "（空短信）" : preview.body)
+                        .font(.subheadline).lineLimit(2)
+                        .foregroundStyle(unread > 0 ? Color.primary : Color.secondary)
                 }
-                Text(preview.body.isEmpty ? "（空短信）" : preview.body)
-                    .font(.subheadline).lineLimit(2).foregroundStyle(.secondary)
                 HStack {
                     SIMLabel(device: key.deviceId, key: key.simKey)
-                    Spacer()
-                    if !thread.unread.isEmpty {
-                        Text(thread.unread.count.formatted()).font(.caption2.bold()).monospacedDigit()
-                            .foregroundStyle(.white).padding(.horizontal, 7).frame(minHeight: 18)
+                    Spacer(minLength: 4)
+                    if unread > 0 {
+                        Text(unread.formatted()).font(.caption.bold()).monospacedDigit()
+                            .foregroundStyle(.white).padding(.horizontal, 7).frame(minHeight: 20)
                             .background(Color.brand, in: Capsule())
-                            .accessibilityLabel("\(thread.unread.count) 条未读")
+                            .accessibilityLabel("\(unread) 条未读")
                     }
                 }
             }

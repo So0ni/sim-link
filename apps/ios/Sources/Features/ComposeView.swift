@@ -11,20 +11,34 @@ struct PendingRow: View {
     var body: some View {
         if let request = workspace.pending {
             let card = workspace.snapshot.sims.first { $0.id == request.simId }
-            VStack(alignment: .leading, spacing: 6) {
+            let destination = (card.map { workspace.name($0) } ?? "原 SIM") + " → " + request.recipient
+            VStack(alignment: .leading, spacing: 7) {
                 if workspace.sending { ProgressView("正在提交…") }
                 else {
-                    Label("有一条短信待核对", systemImage: "clock.badge.questionmark").font(.headline)
-                    Text("\(card?.title ?? "原 SIM") → \(request.recipient)").font(.subheadline)
+                    Label("短信待核对", systemImage: "clock.badge.questionmark").font(.headline)
+                    Text(destination).font(.subheadline)
                     Text(request.body).font(.subheadline).lineLimit(2).foregroundStyle(.secondary)
-                    Button("核对原请求并继续") { confirming = true }
+                    Button("核对并继续") { confirming = true }
                         .buttonStyle(.bordered)
-                        .confirmationDialog("先查询原请求。若服务器没有这条记录，将按原卡、原号码和原内容继续提交。",
+                        .confirmationDialog("先核对原请求，查无记录时将按原内容提交。",
                                             isPresented: $confirming, titleVisibility: .visible) {
                             Button("核对并继续") { Task { _ = await workspace.resolvePending() } }
-                        } message: { Text(request.body) }
+                        } message: { Text("\(destination)\n\(request.body)") }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct MessageLength: View {
+    let count: Int
+    var body: some View {
+        if count > 0 {
+            Text("\(count) / 1600")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(count > 1600 ? Color.red : Color.secondary)
+                .accessibilityLabel(count > 1600 ? "超出 \(count - 1600) 个字符" : "已输入 \(count) 个字符，最多 1600 个")
         }
     }
 }
@@ -51,46 +65,37 @@ struct ComposeView: View {
                     Section {
                         Picker("发送卡", selection: $model.composeSIM) {
                             Text("请选择 SIM").tag("")
+                            if selected == nil && !model.composeSIM.isEmpty {
+                                Text("原 SIM 不可用").tag(model.composeSIM)
+                            }
                             ForEach(workspace.canSend) { card in Text(workspace.name(card)).tag(card.id) }
                         }
-                        TextField("收件号码（含国家区号）", text: $model.composeRecipient)
-                            .keyboardType(.phonePad).textContentType(.telephoneNumber)
+                        .disabled(workspace.canSend.isEmpty)
+                        LabeledContent("收件人") {
+                            TextField("含国家区号的号码", text: $model.composeRecipient)
+                                .keyboardType(.phonePad).textContentType(.telephoneNumber)
+                                .multilineTextAlignment(.trailing).foregroundStyle(.primary)
+                        }
                     } footer: {
-                        if workspace.canSend.isEmpty { Text("暂无可用的发送卡，请在网关开启远程发送。") }
-                        else if !workspace.composeRecipient.isEmpty && Phone.international(workspace.composeRecipient) == nil {
-                            Text("请输入完整的国际号码，例如 +1 202 555 0100。")
+                        if workspace.canSend.isEmpty { Text("暂无发送卡，请在留守手机开启远程发送。") }
+                        if !workspace.composeRecipient.isEmpty && Phone.international(workspace.composeRecipient) == nil {
+                            Text("请输入国际号码，如 +1 202 555 0100").foregroundStyle(.red)
                         }
                     }
                     Section {
-                        TextField("输入短信正文", text: $model.composeText, axis: .vertical)
+                        TextField("短信正文", text: $model.composeText, axis: .vertical)
                             .lineLimit(5...12)
                     } footer: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("\(workspace.composeText.unicodeScalars.count) / 1600")
-                            Text("实体 SIM 发送可能产生费用。手机一小时内未领取，任务将自动取消。")
+                        HStack(alignment: .firstTextBaseline) {
                             if let selected,
                                workspace.snapshot.devices.first(where: { $0.id == selected.deviceId })?.recentlyPolled != true {
-                                Text("手机近期未检查发件，提交后将排队。")
+                                Text("留守手机近期未响应，短信将排队。")
                             }
+                            Spacer(minLength: 4)
+                            MessageLength(count: workspace.composeText.unicodeScalars.count)
                         }
                     }
-                    Button {
-                        confirm = true
-                    } label: {
-                        Label("发送短信", systemImage: "arrow.up").frame(maxWidth: .infinity).fontWeight(.semibold)
-                    }
-                    .buttonStyle(.glassProminent).controlSize(.large).disabled(!valid || workspace.sending)
-                    .listRowBackground(Color.clear)
-                    .confirmationDialog("确认使用 \(selected?.title ?? "原 SIM") 发送？",
-                                        isPresented: $confirm, titleVisibility: .visible) {
-                        Button("发送至 \(workspace.composeRecipient)") {
-                            guard let selected else { return }
-                            Task {
-                                if let key = await workspace.send(sim: selected, number: workspace.composeRecipient,
-                                                                  text: workspace.composeText) { submitted(key) }
-                            }
-                        }
-                    } message: { Text(workspace.composeText) }
+                    sendButton
                 }
                 if let error = workspace.alert { Text(error).foregroundStyle(.red) }
             }
@@ -103,6 +108,29 @@ struct ComposeView: View {
                 }
             }
             .onDisappear { workspace.alert = nil }
+        }
+    }
+
+    private var sendButton: some View {
+        let title = selected.map { workspace.name($0) } ?? "原 SIM"
+        return Button {
+            confirm = true
+        } label: {
+            Label("发送短信", systemImage: "arrow.up").frame(maxWidth: .infinity).fontWeight(.semibold)
+        }
+        .buttonStyle(.glassProminent).controlSize(.large).disabled(!valid || workspace.sending)
+        .listRowBackground(Color.clear)
+        .confirmationDialog("使用\(title)发送？",
+                            isPresented: $confirm, titleVisibility: .visible) {
+            Button("发送至 \(workspace.composeRecipient)") {
+                guard let selected else { return }
+                Task {
+                    if let key = await workspace.send(sim: selected, number: workspace.composeRecipient,
+                                                      text: workspace.composeText) { submitted(key) }
+                }
+            }
+        } message: {
+            Text("可能产生短信费用，1 小时未领取将自动取消。\n\n\(workspace.composeText)")
         }
     }
 }

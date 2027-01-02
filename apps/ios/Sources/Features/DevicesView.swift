@@ -21,7 +21,7 @@ struct DevicesView: View {
                 ContentUnavailableView {
                     Label("连接留守手机", systemImage: "iphone.gen3.radiowaves.left.and.right")
                 } description: {
-                    Text("在 Android 手机上安装 SIMLink Gateway，扫描配对码开始同步。")
+                    Text("用 Android 网关扫码配对")
                 } actions: {
                     Button("生成配对码") { target = PairTarget() }
                         .buttonStyle(.glassProminent)
@@ -29,14 +29,14 @@ struct DevicesView: View {
             }
             ForEach(snapshot.devices) { device in
                 Section {
-                    GatewayHeader(device: device)
-                    ForEach(snapshot.sims.filter { $0.deviceId == device.id && $0.state != "inactive" }) { sim in
+                    GatewayHeader(device: device,
+                                  recover: { target = PairTarget(device: device.id) },
+                                  remove: { removing = device })
+                    ForEach(snapshot.sims.filter {
+                        $0.deviceId == device.id && $0.state != "inactive" && $0.state != "detached"
+                    }) { sim in
                         NavigationLink { SIMEditor(card: sim) } label: { SIMCell(sim: sim) }
                     }
-                    Menu {
-                        Button("生成恢复配对码", systemImage: "qrcode") { target = PairTarget(device: device.id) }
-                        Button("解除配对", systemImage: "link.badge.minus", role: .destructive) { removing = device }
-                    } label: { Label("管理网关", systemImage: "ellipsis.circle") }
                 }
             }
             let history = snapshot.sims.filter { $0.state == "inactive" || $0.state == "detached" }
@@ -48,7 +48,7 @@ struct DevicesView: View {
                 }
             }
             if !recoverable.isEmpty {
-                Section("恢复曾配对的留守手机") {
+                Section("恢复配对") {
                     ForEach(recoverable) { device in
                         Button { target = PairTarget(device: device.id) } label: {
                             Label(device.name, systemImage: "arrow.triangle.2.circlepath")
@@ -71,7 +71,7 @@ struct DevicesView: View {
                     if await workspace.edit("/devices/\(device.id)", method: "DELETE") { await loadRecovery() }
                 }
             }
-        } message: { _ in Text("此手机将停止同步，待领取的短信会取消。已同步记录仍会保留。") }
+        } message: { _ in Text("将停止同步并取消待领取的短信。已同步记录保留。") }
         .sheet(item: $target) { item in PairingView(device: item.device) }
         .task { await loadRecovery() }
         .refreshable { await workspace.refresh(); await loadRecovery() }
@@ -89,28 +89,53 @@ struct DevicesView: View {
 
 private struct GatewayHeader: View {
     let device: Device
+    let recover: () -> Void
+    let remove: () -> Void
+
     private var presence: String {
         switch device.presence {
-        case "online": "近期有通信"
+        case "online": "近期通信"
         case "offline": "长时间未通信"
-        default: "尚无通信记录"
+        default: "尚未通信"
         }
     }
 
     var body: some View {
-        HStack(spacing: 16) {
-            Image(systemName: "iphone.gen3").font(.system(size: 38)).foregroundStyle(Color.brand)
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "iphone.gen3.radiowaves.left.and.right")
+                .font(.title2).foregroundStyle(.white).frame(width: 44, height: 44)
+                .background(Color.brand.gradient, in: .rect(cornerRadius: 13))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 Text(device.name).font(.headline)
-                Text(presence).font(.subheadline)
-                if let seen = device.lastSeenAt {
-                    Text("上次联系 \(seen.timestamp.formatted(date: .abbreviated, time: .shortened))")
+                HStack(spacing: 5) {
+                    Circle().fill(device.presence == "online" ? Color.green : Color.secondary)
+                        .frame(width: 7, height: 7).accessibilityHidden(true)
+                    Text(presence)
+                    if let seen = device.lastSeenAt {
+                        RowTime(time: seen)
+                            .accessibilityLabel(seen.timestamp.formatted(date: .abbreviated, time: .standard))
+                    }
                 }
-                Text(device.sendCapability == 1 ? "远程发送已开启" : "远程发送未开启")
+                .font(.caption).foregroundStyle(.secondary)
+                Label(device.sendCapability == 1 ? "远程发送已开启" : "远程发送未开启", systemImage: "paperplane")
+                    .font(.caption).foregroundStyle(.secondary)
                 if device.inventoryStatus == "permission_required" {
-                    Text("网关需要 SIM 读取权限").foregroundStyle(.orange)
+                    Label("需授权读取 SIM", systemImage: "exclamationmark.triangle")
+                        .font(.footnote).foregroundStyle(.orange)
                 }
-            }.font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Menu {
+                if let seen = device.lastSeenAt {
+                    Text("上次联系 \(seen.timestamp.formatted(date: .abbreviated, time: .standard))")
+                }
+                Button("恢复配对", systemImage: "qrcode", action: recover)
+                Button("解除配对", systemImage: "link.badge.minus", role: .destructive, action: remove)
+            } label: {
+                Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("管理 \(device.name)")
         }.padding(.vertical, 6)
     }
 }
@@ -119,11 +144,16 @@ private struct SIMCell: View {
     let sim: SIM
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "simcard.fill").foregroundStyle(Color.card(sim)).font(.title2)
+            Image(systemName: "simcard.fill").foregroundStyle(Color.card(sim)).font(.title3)
+                .frame(width: 44, height: 38).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(sim.title)
-                if !sim.name.isEmpty && !sim.phoneNumber.isEmpty {
-                    Text(sim.phoneNumber).font(.caption).foregroundStyle(.secondary)
+                if !sim.name.isEmpty || !sim.phoneNumber.isEmpty {
+                    HStack(spacing: 8) {
+                        Text("卡槽 \(sim.slotIndex + 1)")
+                        if !sim.name.isEmpty && !sim.phoneNumber.isEmpty { Text(sim.phoneNumber) }
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
                 }
             }
             Spacer()
@@ -156,9 +186,16 @@ private struct SIMEditor: View {
                 LabeledContent("卡槽", value: String(card.slotIndex + 1))
                 LabeledContent("状态", value: card.stateText)
             }
-            Section("本卡备注") {
-                TextField("名称", text: $name)
-                TextField("手机号（可选）", text: $number).keyboardType(.phonePad)
+            Section {
+                LabeledContent("名称") {
+                    TextField("可选", text: $name).multilineTextAlignment(.trailing)
+                }
+                LabeledContent("手机号") {
+                    TextField("可选", text: $number).keyboardType(.phonePad).multilineTextAlignment(.trailing)
+                }
+            } footer: {
+                if name.count > 40 { Text("名称最多 40 个字符").foregroundStyle(.red) }
+                if number.count > 32 { Text("手机号最多 32 个字符").foregroundStyle(.red) }
             }
             if card.state == "inactive" {
                 Section {
@@ -169,7 +206,7 @@ private struct SIMEditor: View {
                         }) { item in Text(workspace.name(item)).tag(item.id) }
                     }
                 } header: { Text("历史关联") } footer: {
-                    Text("仅用于短信和来电筛选，不更改原始记录或发件目标。")
+                    Text("仅用于筛选，不改变原卡或发件目标。")
                 }
             }
         }
@@ -210,7 +247,7 @@ private struct PairingView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    Text("请在留守手机的 SIMLink Gateway 中扫码。")
+                    Label("用 SIMLink Gateway 扫码", systemImage: "qrcode.viewfinder").font(.headline)
                     Text(workspace.api.origin).font(.subheadline).foregroundStyle(.secondary)
                     if let invitation {
                         TimelineView(.periodic(from: .now, by: 1)) { tick in
@@ -222,8 +259,11 @@ private struct PairingView: View {
                                         .background(.white, in: .rect(cornerRadius: 20))
                                         .accessibilityLabel("一次性配对二维码")
                                 }
-                                Text("仅可使用一次 · \(seconds) 秒后失效").monospacedDigit()
-                                DisclosureGroup("手动输入配对码") {
+                                Label("一次性 · " + String(format: "%d:%02d", seconds / 60, seconds % 60),
+                                      systemImage: "timer")
+                                    .monospacedDigit().foregroundStyle(.secondary)
+                                    .accessibilityLabel("一次性配对码，\(seconds) 秒后失效")
+                                DisclosureGroup("显示配对码") {
                                     Text(invitation.pairingToken).font(.body.monospaced()).textSelection(.enabled)
                                         .padding(.top, 10)
                                 }
