@@ -8,6 +8,7 @@ internal object SyncDiagnostics {
     enum class Phase {
         SMS_RECEIVED,
         SMS_STORED,
+        SMS_DUPLICATE,
         SMS_SCHEDULE_REJECTED,
         INCOMING_SCHEDULE_REJECTED,
         INCOMING_EXPEDITED_REJECTED,

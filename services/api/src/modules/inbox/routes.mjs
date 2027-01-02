@@ -6,6 +6,10 @@ export function registerInboxRoutes(app, { inbox, devices, sessions }) {
     "/api/v1/device/messages",
     {
       schema: {
+        headers: {
+          type: "object",
+          properties: { "x-simlink-import": { type: "string", enum: ["manual"] } },
+        },
         body: {
           ...object({
             eventId: string(128),
@@ -23,7 +27,9 @@ export function registerInboxRoutes(app, { inbox, devices, sessions }) {
     },
     async (req) => {
       const device = authenticateDevice(devices, req);
-      const ack = inbox.receive(device, req.body);
+      const ack = inbox.receive(device, req.body, {
+        manualImport: req.headers["x-simlink-import"] === "manual",
+      });
       devices.heartbeat(device.id);
       return ack;
     },

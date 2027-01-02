@@ -5,7 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Schema owner. Opening a P0 database preserves messages and never enrolls historical SMS. */
-class GatewayDatabase private constructor(context: Context) : SQLiteOpenHelper(context, "gateway.db", null, 8) {
+class GatewayDatabase private constructor(context: Context) : SQLiteOpenHelper(context, "gateway.db", null, 9) {
     init {
         setWriteAheadLoggingEnabled(true)
     }
@@ -19,6 +19,7 @@ class GatewayDatabase private constructor(context: Context) : SQLiteOpenHelper(c
         createCalls(db)
         upgradeCallMapping(db)
         upgradeSimMapping(db)
+        createRecoveryTables(db)
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createSyncTables(db)
@@ -28,6 +29,29 @@ class GatewayDatabase private constructor(context: Context) : SQLiteOpenHelper(c
         if (oldVersion < 6) createCalls(db)
         if (oldVersion < 7) upgradeCallMapping(db)
         if (oldVersion < 8) upgradeSimMapping(db)
+        if (oldVersion < 9) createRecoveryTables(db)
+    }
+    private fun createRecoveryTables(db: SQLiteDatabase) {
+        // Existing v8 rows keep their original IDs and outbox payloads. A provider link
+        // is created lazily if either a scan or an actual broadcast identifies a match.
+        db.execSQL("ALTER TABLE outbox ADD COLUMN manual_import INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE sim_mappings ADD COLUMN seen_since INTEGER")
+        db.execSQL("CREATE INDEX outbox_priority ON outbox(generation,state,manual_import)")
+        db.execSQL("CREATE INDEX sms_inbound ON messages(address, time) WHERE outgoing=0")
+        db.execSQL(
+            """CREATE TABLE sms_receipts(
+                event_id TEXT PRIMARY KEY REFERENCES messages(id),
+                pdu_id TEXT UNIQUE, observed_at INTEGER,
+                provider_id INTEGER, received_at INTEGER, sent_at INTEGER,
+                UNIQUE(provider_id, received_at))"""
+        )
+        db.execSQL(
+            """CREATE TABLE sms_recovery(
+                generation TEXT PRIMARY KEY, enabled INTEGER NOT NULL,
+                since_at INTEGER NOT NULL, cursor INTEGER NOT NULL DEFAULT 0,
+                page INTEGER NOT NULL DEFAULT 0, started_at INTEGER NOT NULL DEFAULT 0,
+                checked_at INTEGER NOT NULL DEFAULT 0, notice TEXT NOT NULL DEFAULT '')"""
+        )
     }
     private fun upgradeSimMapping(db: SQLiteDatabase) {
         db.execSQL("ALTER TABLE sim_mappings ADD COLUMN carrier_id INTEGER")

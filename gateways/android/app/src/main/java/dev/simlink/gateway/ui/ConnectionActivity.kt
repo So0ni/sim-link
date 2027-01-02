@@ -13,8 +13,10 @@ import androidx.activity.OnBackPressedCallback
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import dev.simlink.gateway.BuildConfig
+import dev.simlink.gateway.R
 import dev.simlink.gateway.connection.*
 import dev.simlink.gateway.sync.NetworkIo
+import dev.simlink.gateway.sync.QueueCounts
 import dev.simlink.gateway.sync.SyncQueue
 import dev.simlink.gateway.sync.SyncScheduler
 
@@ -68,7 +70,7 @@ class ConnectionActivity : ComponentActivity() {
                 setPadding(style.dp(8), style.dp(4), style.dp(20), style.dp(4))
                 addView(
                     ImageButton(this@ConnectionActivity).apply {
-                        setImageResource(dev.simlink.gateway.R.drawable.ic_arrow_back)
+                        setImageResource(R.drawable.ic_arrow_back)
                         imageTintList = android.content.res.ColorStateList.valueOf(style.muted)
                         contentDescription = "返回"
                         setBackgroundColor(Color.TRANSPARENT)
@@ -110,13 +112,13 @@ class ConnectionActivity : ComponentActivity() {
         startPage("服务器与同步", "正在读取本机连接状态…")
         load()
     }
-    private fun startPage(title: String, subtitle: String) {
+    private fun startPage(title: String, subtitle: String = "") {
         actions.clear()
         content.removeAllViews()
         scroll.accessibilityPaneTitle = title
         scroll.scrollTo(0, 0)
         content.addView(style.heading(title))
-        content.addView(style.label(subtitle, 14f, style.muted))
+        if (subtitle.isNotBlank()) content.addView(style.label(subtitle, 14f, style.muted))
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
             visibility = View.GONE
@@ -132,6 +134,12 @@ class ConnectionActivity : ComponentActivity() {
         val view = style.action(title, primary, destructive) { if (!busy) block() }
         actions.add(view)
         content.addView(view)
+    }
+    private fun option(icon: Int, title: String, block: () -> Unit) {
+        val row = style.row(icon, title, "") { if (!busy) block() }
+        actions.add(row)
+        content.addView(row)
+        content.addView(style.divider())
     }
     private fun field(parent: LinearLayout, title: String, value: String = "", hintText: String = "", secret: Boolean = false): EditText {
         parent.addView(style.label(title, 14f, bold = true))
@@ -158,37 +166,30 @@ class ConnectionActivity : ComponentActivity() {
     }
     private fun load() {
         route = "loading"
-        work("正在读取连接状态…", { ConnectionStore(applicationContext).current().let { it to (it?.let { c -> SyncQueue(applicationContext).summary(c.generation) } ?: "") } }) { (current, summary) ->
+        work("正在读取连接状态…", { ConnectionStore(applicationContext).current().let { it to (it?.let { c -> SyncQueue(applicationContext).counts(c.generation) } ?: QueueCounts()) } }) { (current, summary) ->
             connection = current
             if (current == null) chooser() else dashboard(current, summary)
         }
     }
     private fun chooser() {
         route = "chooser"
-        startPage(if (connection == null) "连接服务器" else "更换服务器", "配对后只同步新收到的短信。请勿分享二维码或配对码。")
+        startPage(if (connection == null) "连接服务器" else "更换服务器")
         content.addView(
             style.panel(style.selected).apply {
-                addView(style.statusHeading(dev.simlink.gateway.R.drawable.ic_dns, "准备配对"))
-                addView(style.label("1. 在网页打开「设备」→「添加设备」，生成二维码。", 14f, style.muted))
-                addView(style.label("2. 用这部手机扫码，核对服务器地址后再连接。", 14f, style.muted))
+                addView(style.statusHeading(R.drawable.ic_dns, "扫码配对"))
+                addView(style.label("在网页「设备」中点「添加设备」生成二维码。", 14f, style.muted))
             }
         )
         action("扫描配对二维码", true) {
             scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("扫描 SIMLink Web 设备页的配对二维码").setBeepEnabled(false).setBarcodeImageEnabled(false))
         }
-        content.addView(
-            style.label("或使用一次性配对码", 14f, style.muted).apply {
-                gravity = android.view.Gravity.CENTER
-                setPadding(0, style.dp(24), 0, style.dp(8))
-            }
-        )
-        action("手动输入连接信息") { manual() }
-        content.addView(style.label("恢复已验证的同一设备时保留待同步队列；连接其他后端时旧队列留在本机，不自动迁移。", 14f, style.muted))
+        action("输入一次性配对码") { manual() }
         action(if (connection == null) "暂不连接" else "保留当前连接") { finish() }
+        content.addView(style.label("请勿分享二维码或配对码", 14f, style.muted).apply { gravity = android.view.Gravity.CENTER })
     }
     private fun manual() {
         route = "manual"
-        startPage("手动连接", "输入 Web 设备页显示的地址和一次性配对码。")
+        startPage("手动连接")
         val server = field(content, "服务器地址", hintText = "https://sim.example.com").apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI }
         val name = field(content, "设备名称", "手机")
         val token = field(content, "一次性配对码", secret = true)
@@ -231,14 +232,15 @@ class ConnectionActivity : ComponentActivity() {
         }
         work("正在验证服务器…", { GatewayApi(origin, cancellation!!, insecure).checkServer() }) {
             route = "review"
-            startPage("确认连接", "服务器可达，兼容 SIMLink API。配对码将在连接时由服务器验证。")
+            startPage("确认连接", "请核对服务器地址")
             val panel = style.panel()
             panel.addView(style.label(origin, 20f, bold = true))
             panel.addView(style.label(if (insecure) "内网 HTTP 调试 · 传输未加密" else "HTTPS · 系统证书验证通过", 14f, style.muted))
-            panel.addView(style.label("恢复已验证的同一设备可继续同步原队列；连接其他后端仅同步后续新短信。", 14f, style.muted))
+            panel.addView(style.label("配对后自动同步新短信，授权读取后会自动补漏。", 14f, style.muted))
+            panel.addView(style.label("仅恢复同一设备时续传原队列。", 14f, style.muted))
             content.addView(panel)
             val name = field(content, "设备名称", deviceName)
-            action("连接并返回运行页", true) {
+            action("确认配对", true) {
                 val displayName = name.text.toString().trim()
                 if (displayName.isBlank() || displayName.length > 80) {
                     name.requestFocus()
@@ -251,7 +253,7 @@ class ConnectionActivity : ComponentActivity() {
                 }
                 completePairing(origin, token, displayName, insecure)
             }
-            action("取消，重新选择") { chooser() }
+            action("重新选择") { chooser() }
         }
     }
     private fun completePairing(origin: String, token: String, name: String, insecure: Boolean) {
@@ -271,7 +273,7 @@ class ConnectionActivity : ComponentActivity() {
     }
     private fun address(current: Connection) {
         route = "address"
-        startPage("修改服务器地址", "仅用于同一后端更换 IP 或域名；验证成功后保留设备、SIM 设置和待同步队列。")
+        startPage("修改服务器地址", "同一服务器更换 IP 或域名，保留配对和待同步队列。")
         val server = field(content, "新服务器地址", current.server).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI }
         val http = CheckBox(this).apply {
             text = "允许内网 HTTP 调试（连接未加密）"
@@ -300,25 +302,25 @@ class ConnectionActivity : ComponentActivity() {
         }
         action("取消") { load() }
     }
-    private fun dashboard(current: Connection, summary: String) {
+    private fun dashboard(current: Connection, summary: QueueCounts) {
         route = "dashboard"
-        startPage("服务器与同步", "设备凭证已保存，无需重复配对。")
+        startPage("服务器与同步")
         val panel = style.panel(if (current.enabled) style.selected else style.warning)
-        panel.addView(style.statusHeading(dev.simlink.gateway.R.drawable.ic_sync, if (current.enabled) "已配对" else "同步已暂停", !current.enabled))
+        panel.addView(style.statusHeading(R.drawable.ic_sync, if (current.enabled) "已配对" else "同步已暂停", !current.enabled))
         panel.addView(style.label(current.server))
-        panel.addView(style.label(summary, 14f, style.muted))
+        panel.addView(style.queueSummary(summary))
         if (current.notice.isNotBlank()) panel.addView(style.label(current.notice, 14f, style.muted))
         content.addView(panel)
-        content.addView(style.label("已配对不代表当前在线；同步结果以服务器确认记录为准。", 14f, style.muted))
         action("请求同步", true) {
             work("正在请求系统调度…", { SyncScheduler.schedule(applicationContext) }) { accepted ->
                 status.text = if (accepted) "已请求同步，请稍后刷新状态。" else "系统暂未接受调度，请稍后重试。"
                 status.visibility = View.VISIBLE
             }
         }
-        action("修改服务器地址（保留配对）") { address(current) }
         action("刷新状态") { load() }
-        action("更多连接选项") {
+        content.addView(style.section("连接管理"))
+        option(R.drawable.ic_dns, "修改服务器地址") { address(current) }
+        option(R.drawable.ic_settings, "更多连接选项") {
             AlertDialog.Builder(this).setTitle("连接选项").setItems(arrayOf("重试需处理的事件", "更换服务器 / 重新配对", "解除配对")) { _, index ->
                 when (index) {
                     0 -> work("正在重试…", {
@@ -326,7 +328,7 @@ class ConnectionActivity : ComponentActivity() {
                         SyncScheduler.schedule(applicationContext)
                     }) { load() }
                     1 -> chooser()
-                    2 -> AlertDialog.Builder(this).setTitle("解除配对？").setMessage("将通知服务器使设备凭证失效，并从设备列表移除。已保存短信和本机旧队列保留。需要网络连接；失败时保留本机配置以便重试。")
+                    2 -> AlertDialog.Builder(this).setTitle("解除配对？").setMessage("服务器将移除此设备并注销凭证。已保存的短信和本机队列保留。解除失败时保留配对。")
                         .setNegativeButton("取消", null).setPositiveButton("解除配对") { _, _ ->
                             work("正在通知服务器解除配对…", {
                                 GatewayApi(current.server, cancellation!!, BuildConfig.DEBUG).unpair(current.token())

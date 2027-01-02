@@ -31,7 +31,7 @@ class GatewayApi(private val server: String, private val cancellation: RequestCa
     init {
         require(serverOrigin(server, allowHttp) == server)
     }
-    private fun request(path: String, body: JSONObject? = null, token: String? = null): JSONObject {
+    private fun request(path: String, body: JSONObject? = null, token: String? = null, manual: Boolean = false): JSONObject {
         if (cancellation.stopped.get()) throw Cancelled()
         val connection = URL(server + path).openConnection() as HttpURLConnection
         try {
@@ -40,6 +40,7 @@ class GatewayApi(private val server: String, private val cancellation: RequestCa
             connection.connectTimeout = 10000
             connection.readTimeout = 10000
             connection.setRequestProperty("Accept", "application/json")
+            if (manual) connection.setRequestProperty("X-SIMLink-Import", "manual")
             token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
             if (body != null) {
                 connection.requestMethod = "POST"
@@ -116,5 +117,5 @@ class GatewayApi(private val server: String, private val cancellation: RequestCa
     fun callStatus(body: JSONObject, token: String) {
         check(request("/api/v1/device/calls/status", body, token).getBoolean("ok"))
     }
-    fun upload(body: JSONObject, token: String): JSONObject = request("/api/v1/device/messages", body, token)
+    fun upload(body: JSONObject, token: String, manual: Boolean = false): JSONObject = request("/api/v1/device/messages", body, token, manual)
 }

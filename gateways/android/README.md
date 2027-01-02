@@ -16,7 +16,7 @@ export JAVA_HOME="$HOME/Applications/Android Studio.app/Contents/jbr/Contents/Ho
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ```
 
-APK：`app/build/outputs/apk/debug/app-debug.apk`。仅为本机 debug 签名，后续正式发布需独立配置签名。
+APK：`app/build/outputs/apk/debug/app-debug.apk`。仅为本机 debug 签名，后续正式发布需独立配置签名。首次运行 SQLite 回归测试时 Robolectric 从 Maven Central 下载 API 35 测试运行库。离线环境可用 `-Probolectric.dependency.dir=/path/to/jars` 指定已缓存的运行库目录。
 
 ## 安装与使用
 
@@ -28,12 +28,19 @@ adb -s DEVICE_SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s DEVICE_SERIAL shell am start -n dev.simlink.gateway/.MainActivity
 ```
 
-不要用 `-g` 或脚本自动授予短信权限。用户从「运行」或「设置」进入「短信与 SIM 权限」主动授权。安装器或系统拒绝授予受限权限时，记录实际结果。
+不要用 `-g` 或脚本自动授予短信权限。在「运行」或「设置」中按需授予收件和 SIM 权限。已配对的网关默认申请一次读取短信权限。安装器或系统拒绝授予受限权限时，记录实际结果。
 
 - **运行** 根据当前状态给出连接、检查同步、补齐权限或检查 SIM 的入口。运行条件与服务器、机型、电量分组展示。
-- **短信** 可筛选全部、收件和发件，查看最近 100 条本机记录及同步或发送结果。更早的数据仍在本地数据库。
+- **短信** 按入库顺序列出本机记录及同步或发送结果。每页 100 条，支持翻页和回到最新。全部、收件、发件筛选覆盖完整本地记录。
 - **设置** 管理服务器与同步、来电同步、SIM、短信权限和后台运行。配置子页返回原入口。
 - **本机测试发送** 仅限 Debug 版，在「设置 → 诊断与帮助」打开。选择 SIM 后填写国际号码和正文，点击发送会实际发出短信，可能产生费用。
+
+## 短信补漏
+
+- **自动**　配对生效后首次进入网关会申请读取短信权限。允许后从当前时间开始自动补漏，每次回到前台静默检查，开机、升级及后台同步时也会尝试。首次解锁前、系统强停期间或厂商限制后台时可能延迟。
+- **手动**　从「短信」或「设置」进入「短信补漏」，选择 24 小时、7 天或最多 31 个自然日。点「预览补漏」，核对数量、日期和目标服务器后确认。单次最多 2,000 条、合计 200 万个字符，超限请缩短日期。时间范围按手机收件时间计算，列表优先展示原短信时间。
+- **权限**　拒绝后不反复弹窗。可从补漏页再次申请或打开系统设置。关闭自动补漏仍可按需手动补录。网关发现撤权后会清除自动检查起点，重新授权从当时开始。系统或安装器可能限制 `READ_SMS`。没有读取权限时，已有的 `RECEIVE_SMS` 广播收件仍可独立使用。
+- **边界**　只补系统收件箱中可读取的入站短信，不会恢复已删除的短信。已有的本机记录、原配对的队列不会自动迁移。手动补录可涉及配对前收到的私密短信，确认后才加入同步队列。先升级服务端到 0.8.2 以关闭手动补录的推送。旧服务端可能提醒最近一小时的短信。
 
 ## 当前实现的可靠性边界
 
@@ -41,7 +48,7 @@ adb -s DEVICE_SERIAL shell am start -n dev.simlink.gateway/.MainActivity
 
 只有全部分段 `RESULT_OK` 才显示已发送。部分成功与失败并存显示部分发送；缺少回调超过 2 分钟或调用边界异常显示结果未确认，晚到的完整回调可以更新状态。两分钟只是本地“未确认”展示阈值，不是运营商超时或命令过期。没有请求送达报告，所以已发送不表示已送达。
 
-应用不访问系统历史短信库、不写系统 SMS Provider、不接管默认短信角色，也不承担 MMS/RCS 或电话音频能力。可选的新来电记录同步见下文。非默认应用由系统负责 SmsManager 发件的系统库写入。本地记录只有收到匹配服务端 ACK 后才标为已同步。
+应用仅在获准后从系统收件箱补漏，不写系统 SMS Provider、不接管默认短信角色，也不承担 MMS/RCS 或电话音频能力。可选的新来电记录同步见下文。非默认应用由系统负责 SmsManager 发件的系统库写入。本地记录只有收到匹配服务端 ACK 后才标为已同步。
 
 接收广播若携带订阅信息则记录；缺失时写“SIM 归属未知”，不猜默认卡。subscriptionId 仅作为 P0 当次系统证据，不能作为未来后端的永久 SIM 身份；持久SIM映射和远程发件执行记录现已实现，见下文P2；收件outbox继续保留。
 
@@ -133,6 +140,6 @@ adb -s DEVICE_SERIAL logcat -v time -s SIMLinkSync:I '*:S'
 
 ## 0.7.0（code 17）
 
-沿用应用 ID、数据库 v8、Keystore 与配对身份。覆盖安装必须使用原签名。页面由 GatewayViewModel 和 GatewayReader 提供状态，前台检查仍复用原有同步执行器。SIM 清单、确认号码和来电状态的请求类由[契约工具](../../packages/contracts/README.md)生成。普通 Android 构建无需 Node.js。
+沿用应用 ID、Keystore 与配对身份，数据库 v8 自动升级到 v9。覆盖安装必须使用原签名。页面由 GatewayViewModel 和 GatewayReader 提供状态，前台检查仍复用原有同步执行器。SIM 清单、确认号码和来电状态的请求类由[契约工具](../../packages/contracts/README.md)生成。普通 Android 构建无需 Node.js。
 
 在本目录用 `./gradlew ktlintCheck` 检查 Kotlin 源码，用 `./gradlew ktlintFormat` 格式化。工具独立于 APK，生成文件由仓库契约检查覆盖。

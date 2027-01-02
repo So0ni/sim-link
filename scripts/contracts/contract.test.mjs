@@ -77,13 +77,25 @@ test("live v1 responses match generated models through pairing, sync and a send"
     data: { sims },
   } = await request("/sims", "GET", web);
   assert.equal(sims.length, 1);
-  await request("/device/messages", "POST", device, {
+  const sms = {
     eventId: "text",
     sender: "Example",
     body: "Fictional",
     receivedAt: Date.now(),
     subscriptionId: null,
-  });
+  };
+  const ack = await request("/device/messages", "POST", device, sms);
+  const header = spec.paths["/device/messages"].post.parameters.find((p) => p.in === "header");
+  assert.equal(header.name, "X-SIMLink-Import");
+  assert.equal(header.required, false);
+  assert.deepEqual(header.schema.enum, ["manual"]);
+  const replay = await request(
+    "/device/messages",
+    "POST",
+    { ...device, [header.name]: "manual" },
+    sms,
+  );
+  assert.deepEqual(replay.data, { ...ack.data, duplicate: true });
   assert.equal((await request("/messages", "GET", web)).data.messages.length, 1);
   await request("/messages/reading", "PATCH", web, {
     messages: [{ sequence: 1, readVersion: 0 }],

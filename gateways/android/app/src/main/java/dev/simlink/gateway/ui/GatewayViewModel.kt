@@ -10,6 +10,7 @@ import dev.simlink.gateway.BuildConfig
 import dev.simlink.gateway.data.GatewayReader
 import dev.simlink.gateway.data.GatewaySnapshot
 import dev.simlink.gateway.data.LocalIo
+import dev.simlink.gateway.data.MessageWindow
 import dev.simlink.gateway.sync.ForegroundSync
 import dev.simlink.gateway.telephony.SmsSender
 import java.util.concurrent.atomic.AtomicBoolean
@@ -30,10 +31,12 @@ internal class GatewayViewModel(app: Application) : AndroidViewModel(app) {
     private val notice = MutableLiveData<String>()
     val sendNotice: LiveData<String> = notice
     val draft = TestDraft()
+    val recovery = SmsRecoveryModel(app)
     private var reading = false
     private val refresh = object : Runnable {
         override fun run() {
             reload()
+            recovery.refresh()
             handler.postDelayed(this, 2000)
         }
     }
@@ -56,15 +59,23 @@ internal class GatewayViewModel(app: Application) : AndroidViewModel(app) {
     }
     override fun onCleared() = pause()
 
+    private var window = MessageWindow()
+    fun browse(next: MessageWindow) {
+        if (next == window) return
+        window = next
+        reload()
+    }
+
     fun reload() {
         if (reading) return
         reading = true
         val previous = checkNotNull(current.value)
+        val requested = window
         LocalIo.executor.execute {
-            val next = runCatching { reader.read(previous) }
+            val next = runCatching { reader.read(previous, requested) }
             handler.post {
                 reading = false
-                next.onSuccess { if (it != previous) current.value = it }
+                if (window != requested) reload() else next.onSuccess { if (it != previous) current.value = it }
             }
         }
     }

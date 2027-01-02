@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "SIMLink API v1",
-    "version": "0.8.1"
+    "version": "0.8.2"
   },
   "servers": [
     {
@@ -1532,10 +1532,50 @@
             "device": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-SIMLink-Import",
+            "required": false,
+            "description": "Manual imports stay unread but do not enqueue Web Push, APNs or FCM alerts.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "manual"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "eventId": {
+                      "type": "string"
+                    },
+                    "sequence": {
+                      "type": "integer"
+                    },
+                    "syncedAt": {
+                      "type": "integer"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "eventId",
+                    "sequence",
+                    "syncedAt",
+                    "duplicate"
+                  ]
+                }
+              }
+            }
           },
           "default": {
             "description": "API error",

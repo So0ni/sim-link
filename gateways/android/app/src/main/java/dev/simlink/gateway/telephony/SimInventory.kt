@@ -52,12 +52,14 @@ class SimInventory(private val context: Context) {
         val db = GatewayDatabase.get(context).writableDatabase
         db.beginTransaction()
         try {
+            val firstSeen = mutableMapOf<String, Long>()
             val previous = db.rawQuery(
-                "SELECT local_key, sub_id, slot_index, carrier, carrier_id, missing_since, recovery_id, send_after FROM sim_mappings",
+                "SELECT local_key, sub_id, slot_index, carrier, carrier_id, missing_since, recovery_id, send_after, seen_since FROM sim_mappings",
                 null
             ).use { c ->
                 buildList {
                     while (c.moveToNext()) {
+                        if (!c.isNull(8)) firstSeen[c.getString(0)] = c.getLong(8)
                         add(
                             SimMapping(
                                 c.getString(0),
@@ -70,14 +72,17 @@ class SimInventory(private val context: Context) {
                     }
                 }
             }
-            val rows = reconcileSims(previous, observed, System.currentTimeMillis()) { UUID.randomUUID().toString() }
-            if (previous != rows) {
+            val now = System.currentTimeMillis()
+            val rows = reconcileSims(previous, observed, now) { UUID.randomUUID().toString() }
+            if (previous != rows || previous.any { it.key !in firstSeen }) {
                 db.execSQL("DELETE FROM sim_mappings")
                 rows.forEach {
                     val sim = it.observation
+                    val resumed = previous.any { prior -> prior.key == it.key && prior.missingSince != null } && it.missingSince == null
+                    val since = if (resumed) now else firstSeen[it.key] ?: now
                     db.execSQL(
-                        "INSERT INTO sim_mappings(local_key,sub_id,slot_index,carrier,carrier_id,missing_since,recovery_id,send_after) VALUES(?,?,?,?,?,?,?,?)",
-                        arrayOf<Any?>(it.key, sim.subscriptionId, sim.slotIndex, sim.carrier, sim.carrierId, it.missingSince, it.recoveryId, it.sendAfter)
+                        "INSERT INTO sim_mappings(local_key,sub_id,slot_index,carrier,carrier_id,missing_since,recovery_id,send_after,seen_since) VALUES(?,?,?,?,?,?,?,?,?)",
+                        arrayOf<Any?>(it.key, sim.subscriptionId, sim.slotIndex, sim.carrier, sim.carrierId, it.missingSince, it.recoveryId, it.sendAfter, since)
                     )
                 }
             }

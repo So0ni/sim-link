@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createECDH, randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -93,6 +94,71 @@ test("native registration is session scoped, idempotent and cleans up rebinding,
   assert.deepEqual((await request("/push", "GET", b)).json().subscriptions, []);
   await request("/auth/logout", "POST", b);
   assert.equal(app.store.prepare("SELECT COUNT(*) AS n FROM native_subscriptions").get().n, 0);
+});
+
+test("manual SMS imports stay unread without web or native alerts, including on replay", async (t) => {
+  const { app, login, request, register } = await apiFixture(t, {
+    apns: assert.fail,
+    fcm: assert.fail,
+  });
+  const web = await login();
+  const subscription = {
+    endpoint: "https://fcm.googleapis.com/fcm/send/fictional",
+    keys: {
+      p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
+      auth: randomBytes(16).toString("base64url"),
+    },
+  };
+  assert.equal((await request("/push/subscriptions", "POST", web, subscription)).statusCode, 200);
+  assert.equal((await register(web, ios)).statusCode, 200);
+  assert.equal((await register(web, android)).statusCode, 200);
+  const { pairingToken } = (await request("/pairings", "POST", web)).json();
+  const phone = await request(
+    "/device/pair",
+    "POST",
+    {},
+    { pairingToken, name: "Test", apiVersion: 1 },
+  );
+  const device = { authorization: "Bearer " + phone.json().deviceToken };
+  const manual = { ...device, "X-SIMLink-Import": "manual" };
+  const sms = {
+    eventId: "import",
+    sender: "Test",
+    body: "Fictional",
+    receivedAt: Date.now(),
+    subscriptionId: null,
+  };
+  const upload = (headers, payload = sms) => request("/device/messages", "POST", headers, payload);
+  assert.equal((await upload({ "X-SIMLink-Import": "manual" })).statusCode, 401);
+  assert.equal((await upload({ ...device, "X-SIMLink-Import": "unknown" })).statusCode, 400);
+  const first = await upload(manual);
+  assert.equal(first.statusCode, 200);
+  const ack = first.json();
+  assert.equal(ack.duplicate, false);
+  assert.equal((await request("/messages/summary", "GET", web)).json().unreadCount, 1);
+  const read = await request("/messages/reading", "PATCH", web, {
+    isRead: true,
+    messages: [{ sequence: ack.sequence, readVersion: 0 }],
+  });
+  assert.equal(read.statusCode, 200);
+  for (const headers of [manual, device]) {
+    assert.deepEqual((await upload(headers)).json(), { ...ack, duplicate: true });
+  }
+  assert.equal((await upload(manual, { ...sms, body: "Changed" })).statusCode, 409);
+  assert.equal((await request("/messages/summary", "GET", web)).json().unreadCount, 0);
+
+  const normal = { ...sms, eventId: "normal" };
+  const live = (await upload(device, normal)).json();
+  assert.deepEqual((await upload(manual, normal)).json(), { ...live, duplicate: true });
+  assert.equal(
+    (await upload(device, { ...sms, eventId: "old", receivedAt: sms.receivedAt - 3600001 }))
+      .statusCode,
+    200,
+  );
+  const event = { event_key: "message:" + live.sequence };
+  assert.deepEqual(app.store.prepare("SELECT event_key FROM push_jobs").all(), [event]);
+  assert.deepEqual(app.store.prepare("SELECT event_key FROM native_jobs").all(), [event, event]);
+  assert.equal((await request("/messages", "GET", web)).json().messages.length, 3);
 });
 
 function fixture(t) {

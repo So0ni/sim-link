@@ -36,7 +36,7 @@ export function createInboxService(db, now, enqueueNotification = () => {}, dism
     });
     return { states, conflicts };
   });
-  const receive = db.transaction((dev, body) => {
+  const receive = db.transaction((dev, body, { manualImport = false } = {}) => {
     const old = db
       .prepare("SELECT * FROM messages WHERE device_id=? AND event_id=?")
       .get(dev.id, body.eventId);
@@ -73,7 +73,8 @@ export function createInboxService(db, now, enqueueNotification = () => {}, dism
         stamp,
         body.simKey ?? null,
       );
-    enqueueNotification(Number(result.lastInsertRowid), dev.id, body);
+    // Only the first insert can enqueue notifications. The import hint is not part of event identity.
+    if (!manualImport) enqueueNotification(Number(result.lastInsertRowid), dev.id, body);
     return {
       eventId: body.eventId,
       sequence: Number(result.lastInsertRowid),

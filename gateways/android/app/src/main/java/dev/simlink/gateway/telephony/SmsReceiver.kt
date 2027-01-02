@@ -22,6 +22,7 @@ open class SmsReceiver : BroadcastReceiver() {
         val subscription = intent.extras?.get(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX)
             ?: intent.extras?.get("subscription")
         val subId = (subscription as? Number)?.toInt() ?: SubscriptionManager.INVALID_SUBSCRIPTION_ID
+        val observedAt = System.currentTimeMillis()
         val first = messages.first()
         val address = first.displayOriginatingAddress ?: "未知发件人"
         val body = messages.joinToString("") { it.displayMessageBody.orEmpty() }
@@ -32,8 +33,8 @@ open class SmsReceiver : BroadcastReceiver() {
         val pending = goAsync()
         LocalIo.executor.execute {
             try {
-                MessageStore.get(context).insert(id, address, body, subId, first.timestampMillis, false)
-                SyncDiagnostics.record(SyncDiagnostics.Phase.SMS_STORED)
+                val created = MessageStore.get(context).insert(id, address, body, subId, first.timestampMillis, false, observedAt = observedAt)
+                SyncDiagnostics.record(if (created) SyncDiagnostics.Phase.SMS_STORED else SyncDiagnostics.Phase.SMS_DUPLICATE)
                 runCatching { SyncScheduler.scheduleSms(context) }
                     .onFailure { SyncDiagnostics.record(SyncDiagnostics.Phase.SMS_SCHEDULE_REJECTED) }
             } finally {

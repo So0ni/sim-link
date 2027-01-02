@@ -43,6 +43,15 @@ function collect() {
       };
       if (parameters[path])
         operation.parameters.push({ in: "query", name: parameters[path], schema: string });
+      if (path === "/device/messages" && method === "post")
+        operation.parameters.push({
+          in: "header",
+          name: "X-SIMLink-Import",
+          required: false,
+          description:
+            "Manual imports stay unread but do not enqueue Web Push, APNs or FCM alerts.",
+          schema: options.schema.headers.properties["x-simlink-import"],
+        });
       if (options.schema?.body)
         operation.requestBody = { required: true, content: json(options.schema.body) };
       (paths[path] ??= {})[method] = operation;
@@ -244,6 +253,11 @@ reply(
   model({ command: nullable(ref("Command")), serverTime: integer }),
 );
 reply("/device/commands/{id}/result", "post", ref("Command"));
+reply(
+  "/device/messages",
+  "post",
+  model({ eventId: string, sequence: integer, syncedAt: integer, duplicate: boolean }),
+);
 reply("/device/sims", "post", model({ ok: boolean, serverTime: integer }, ["serverTime"]));
 export const spec = {
   openapi: "3.1.0",

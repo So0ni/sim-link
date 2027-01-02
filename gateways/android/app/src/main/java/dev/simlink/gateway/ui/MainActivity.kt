@@ -4,17 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.net.Uri
-import android.os.BatteryManager
-import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.PowerManager
-import android.provider.Settings
-import android.telephony.SubscriptionInfo
-import android.telephony.SubscriptionManager
-import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -24,12 +14,10 @@ import androidx.activity.OnBackPressedCallback
 import dev.simlink.gateway.BuildConfig
 import dev.simlink.gateway.R
 import dev.simlink.gateway.data.GatewaySnapshot
-import dev.simlink.gateway.telephony.SendState
-import dev.simlink.gateway.telephony.normalizedRecipient
-import dev.simlink.gateway.telephony.summarizeSend
-import java.text.DateFormat
-import java.util.Date
-import java.util.concurrent.atomic.AtomicBoolean
+import dev.simlink.gateway.data.MessageWindow
+import dev.simlink.gateway.recovery.SmsRecovery
+
+private const val READ_SMS_REQUEST = 42
 
 /** Local gateway UI; connection and sync own networking and credentials. */
 open class MainActivity : ComponentActivity() {
@@ -44,8 +32,8 @@ open class MainActivity : ComponentActivity() {
     private val topPages = listOf("运行", "短信", "设置")
     private val history = mutableListOf<String>()
     private val positions = mutableMapOf<String, Int>()
-    private var messageFilter = "全部"
     private var page = "运行"
+    private var askingReadSms = false
     private val model by lazy { androidx.lifecycle.ViewModelProvider(this)[GatewayViewModel::class.java] }
     private val draft get() = model.draft
     private var snapshot = GatewaySnapshot()
@@ -53,7 +41,9 @@ open class MainActivity : ComponentActivity() {
         super.onCreate(state)
         page = state?.getString("page") ?: "运行"
         history.addAll(state?.getStringArrayList("history").orEmpty())
-        messageFilter = state?.getString("filter") ?: "全部"
+        state?.getString("filter")?.let {
+            model.browse(MessageWindow(it.toBooleanStrictOrNull(), state.getLongArray("boundaries")?.toList().orEmpty()))
+        }
         positions[page] = state?.getInt("scroll") ?: 0
         intent.getStringExtra("connection_notice")?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
         draft.address = state?.getString("address").orEmpty()
@@ -95,6 +85,8 @@ open class MainActivity : ComponentActivity() {
             if (changed) draw()
         }
         model.sendNotice.observe(this) { if (page == "短信") draw() }
+        model.recovery.changes.observe(this) { if (page == "短信补漏") draw() }
+        model.recovery.requestRead.observe(this) { if (it) requestDefaultPermission() }
         setContentView(root)
         root.requestApplyInsets()
         draw()
@@ -112,6 +104,8 @@ open class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         dev.simlink.gateway.calls.CallCaptureScheduler.wake(applicationContext)
+        // prepareDefault also schedules a silent inbox check when access is granted.
+        model.recovery.prepare()
         model.resume()
         // Permission/role settings may have changed while away. Re-read instead of assuming success.
         dev.simlink.gateway.sync.SyncScheduler.schedule(applicationContext)
@@ -125,7 +119,8 @@ open class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(out: Bundle) {
         captureDraft()
         out.putStringArrayList("history", ArrayList(history))
-        out.putString("filter", messageFilter)
+        out.putString("filter", snapshot.window.outgoing.toString())
+        out.putLongArray("boundaries", snapshot.window.boundaries.toLongArray())
         out.putInt("scroll", scrollView?.scrollY ?: 0)
         out.putString("page", page)
         out.putString("address", draft.address)
@@ -136,7 +131,32 @@ open class MainActivity : ComponentActivity() {
     }
     override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
+        if (code == READ_SMS_REQUEST) {
+            askingReadSms = false
+            if (canReadSms()) SmsRecovery.wake(applicationContext)
+        }
         draw()
+    }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) requestDefaultPermission()
+    }
+    private fun canReadSms() = checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+    private fun requestDefaultPermission() {
+        if (model.recovery.requestRead.value != true) return
+        if (page in topPages) requestReadSms() else model.recovery.consumePrompt()
+    }
+    private fun requestReadSms() {
+        if (!hasWindowFocus() || isFinishing || isDestroyed ||
+            !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        ) {
+            return
+        }
+        model.recovery.consumePrompt()
+        if (!canReadSms() && !askingReadSms) {
+            askingReadSms = true
+            requestPermissions(arrayOf(Manifest.permission.READ_SMS), READ_SMS_REQUEST)
+        }
     }
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun label(text: String, size: Float = 16f, color: Int = ink) = gatewayStyle.label(text, size, color)
@@ -163,8 +183,8 @@ open class MainActivity : ComponentActivity() {
         if (renderedPage.isNotEmpty()) positions[renderedPage] = scrollView?.scrollY ?: 0
         val previousScroll = positions[page] ?: 0
         renderedPage = page
+        model.recovery.show(page == "短信补漏")
         root.removeAllViews()
-        val header = gatewayStyle.brand().apply { setPadding(dp(20), dp(12), dp(20), dp(8)) }
         val subpage = page !in topPages
         if (subpage) {
             root.addView(
@@ -181,11 +201,19 @@ open class MainActivity : ComponentActivity() {
                         },
                         LinearLayout.LayoutParams(dp(48), dp(48))
                     )
-                    addView(label(history.lastOrNull() ?: "设置", 16f, blue))
+                    addView(
+                        label(history.lastOrNull() ?: "设置", 16f, blue).apply {
+                            minHeight = dp(48)
+                            minWidth = dp(48)
+                            gravity = Gravity.CENTER_VERTICAL
+                            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                            setOnClickListener { backToParent() }
+                        }
+                    )
                 }
             )
         } else {
-            root.addView(header)
+            root.addView(gatewayStyle.brand().apply { setPadding(dp(20), dp(12), dp(20), dp(8)) })
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -202,12 +230,12 @@ open class MainActivity : ComponentActivity() {
         val dashboard = DashboardPages(this, content, gatewayStyle, ::navigate, snapshot, model::reload)
         when (page) {
             "运行" -> dashboard.statusPage()
-            "短信" -> MessagesPage(this, content, gatewayStyle, ::navigate, snapshot, messageFilter, model.sendNotice.value, model::reload) {
-                messageFilter = it
+            "短信" -> MessagesPage(this, content, gatewayStyle, ::navigate, snapshot, model.sendNotice.value, model::reload) {
+                model.browse(it)
                 scrollView?.scrollTo(0, 0)
-                draw()
             }.draw()
             "发送" -> if (BuildConfig.DEBUG) TestMessagePage(this, content, gatewayStyle, ::navigate, draft, ::dispatch).draw() else dashboard.settingsPage()
+            "短信补漏" -> SmsRecoveryPage(this, content, gatewayStyle, ::navigate, model.recovery, ::requestReadSms).draw()
             "权限" -> setupPages().permissionsPage()
             "后台" -> setupPages().backgroundPage()
             "SIM" -> SimSettingsPage(this, content, gatewayStyle).draw()
@@ -223,10 +251,10 @@ open class MainActivity : ComponentActivity() {
         }
         root.addView(nav)
     }
-    private fun setupPages() = GatewaySetupPages(this, content, gatewayStyle)
+    private fun setupPages() = GatewaySetupPages(this, content, gatewayStyle, ::navigate)
     private fun dispatch(number: String, body: String, sub: Int, slot: Int) {
         if (!model.sendTest(number, body, sub, slot)) return
-        messageFilter = "发件"
+        model.browse(MessageWindow(outgoing = true))
         navigate("短信")
         draft.address = ""
         draft.body = ""

@@ -4,7 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import dev.simlink.gateway.platform.GatewayDatabase
-import dev.simlink.gateway.sync.SyncQueue
+import dev.simlink.gateway.recovery.ReceiptStore
 import dev.simlink.gateway.telephony.summarizeSend
 import java.util.concurrent.Executors
 
@@ -12,6 +12,10 @@ import java.util.concurrent.Executors
 object LocalIo {
     val executor = Executors.newSingleThreadExecutor()
 }
+
+internal const val MESSAGE_PAGE_SIZE = 100
+
+internal data class MessageWindow(val outgoing: Boolean? = null, val boundaries: List<Long> = emptyList())
 
 data class LocalMessage(
     val id: String,
@@ -22,7 +26,8 @@ data class LocalMessage(
     val outgoing: Boolean,
     val interrupted: Boolean,
     val results: List<Int?>,
-    val syncState: String? = null
+    val syncState: String? = null,
+    val rowId: Long = 0
 ) {
     fun status(now: Long) = if (!outgoing) {
         when (syncState) {
@@ -41,11 +46,16 @@ class MessageStore private constructor(private val context: Context) {
     private val database = GatewayDatabase.get(context)
     private val writableDatabase get() = database.writableDatabase
     private val readableDatabase get() = database.readableDatabase
-    fun insert(id: String, address: String, body: String, subId: Int, time: Long, outgoing: Boolean, count: Int = 0): Boolean {
+    fun insert(id: String, address: String, body: String, subId: Int, time: Long, outgoing: Boolean, count: Int = 0, observedAt: Long = System.currentTimeMillis()): Boolean {
         val simKey = if (outgoing) null else runCatching { dev.simlink.gateway.telephony.SimInventory(context).refresh().sims.find { it.observation.subscriptionId == subId }?.key }.getOrNull()
         val db = writableDatabase
         db.beginTransaction()
         try {
+            if (!outgoing) {
+                val created = ReceiptStore(db).broadcast(id, address, body, subId, time, observedAt, simKey)
+                db.setTransactionSuccessful()
+                return created
+            }
             val inserted = db.insertWithOnConflict(
                 "messages",
                 null,
@@ -55,7 +65,7 @@ class MessageStore private constructor(private val context: Context) {
                     put("body", body)
                     put("sub_id", subId)
                     put("time", time)
-                    put("outgoing", if (outgoing) 1 else 0)
+                    put("outgoing", 1)
                 },
                 SQLiteDatabase.CONFLICT_IGNORE
             )
@@ -64,7 +74,6 @@ class MessageStore private constructor(private val context: Context) {
                     db.execSQL("INSERT INTO parts(message_id, part_index) VALUES (?, ?)", arrayOf<Any>(id, i))
                 }
             }
-            if (inserted != -1L && !outgoing) SyncQueue.enqueueReceived(db, id, simKey)
             db.setTransactionSuccessful()
             return inserted != -1L
         } finally {
@@ -82,16 +91,36 @@ class MessageStore private constructor(private val context: Context) {
     fun interrupted(id: String) {
         writableDatabase.update("messages", ContentValues().apply { put("interrupted", 1) }, "id = ?", arrayOf(id))
     }
-    fun recent(): List<LocalMessage> {
+    fun recent(): List<LocalMessage> = page(MessageWindow()).take(MESSAGE_PAGE_SIZE)
+
+    // Keep older pages stable as new messages arrive. Filter before applying the page size.
+    internal fun page(window: MessageWindow): List<LocalMessage> {
         val db = readableDatabase
-        return db.rawQuery("SELECT m.*, CASE WHEN o.state='done' THEN 'done' WHEN o.generation != COALESCE(c.generation,'') THEN 'detached' ELSE o.state END FROM messages m LEFT JOIN outbox o ON o.event_id=m.id LEFT JOIN connection c ON c.singleton=1 ORDER BY m.time DESC LIMIT 100", null).use { c ->
+        val where = when (window.outgoing) {
+            true -> "AND m.outgoing=1"
+            false -> "AND m.outgoing=0"
+            null -> ""
+        }
+        return db.rawQuery(
+            """SELECT m.id,m.address,m.body,m.sub_id,m.time,m.outgoing,m.interrupted,
+                      CASE WHEN o.state='done' THEN 'done'
+                           WHEN o.generation != COALESCE(c.generation,'') THEN 'detached'
+                           ELSE o.state END, m.rowid
+               FROM messages m LEFT JOIN outbox o ON o.event_id=m.id LEFT JOIN connection c ON c.singleton=1
+               WHERE m.rowid<? $where ORDER BY m.rowid DESC LIMIT ${MESSAGE_PAGE_SIZE + 1}""",
+            arrayOf((window.boundaries.lastOrNull() ?: Long.MAX_VALUE).toString())
+        ).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     val id = c.getString(0)
-                    val parts = db.rawQuery("SELECT result FROM parts WHERE message_id = ? ORDER BY part_index", arrayOf(id)).use { p ->
-                        buildList<Int?> { while (p.moveToNext()) add(if (p.isNull(0)) null else p.getInt(0)) }
+                    val parts = if (c.getInt(5) == 0) {
+                        emptyList()
+                    } else {
+                        db.rawQuery("SELECT result FROM parts WHERE message_id = ? ORDER BY part_index", arrayOf(id)).use { p ->
+                            buildList<Int?> { while (p.moveToNext()) add(if (p.isNull(0)) null else p.getInt(0)) }
+                        }
                     }
-                    add(LocalMessage(id, c.getString(1), c.getString(2), c.getInt(3), c.getLong(4), c.getInt(5) == 1, c.getInt(6) == 1, parts, if (c.isNull(7)) null else c.getString(7)))
+                    add(LocalMessage(id, c.getString(1), c.getString(2), c.getInt(3), c.getLong(4), c.getInt(5) == 1, c.getInt(6) == 1, parts, if (c.isNull(7)) null else c.getString(7), c.getLong(8)))
                 }
             }
         }

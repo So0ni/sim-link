@@ -55,6 +55,10 @@ Android 必须先本地持久化事件及 eventId，再上传；网络重试携�
 
 字段：eventId 1–128 字符；sender 1–256 字符；body 0–32768 字符；subscriptionId 非负 32 位整数或 null（未知）；receivedAt 非负整数且不超过服务端当前时间 5 分钟。时间偏差失败需修复时钟，不擅自改写原收件时间。subscriptionId 仅为设备当次观测，不是永久 SIM 身份，不用于跨换卡远程发件。
 
+从 0.8.2 起，手动补录的上传和重试带可选请求头 `X-SIMLink-Import: manual`。服务端仍要求设备凭证，首次写入按未读处理，但不创建 Web Push、APNs 或 FCM 提醒。请求头不参与事件去重，重复上传不能补发或撤回提醒，也不会重置已读状态。其他请求头值返回 400。实时收件和自动补漏不带该头，沿用原时效规则，超过一小时的短信不再提醒。
+
+旧网关可以照常上传。旧服务端会忽略这个请求头，最近一小时的手动补录仍可能触发提醒。需要静默补录时，请先升级服务端并确保反向代理转发该头。
+
 提交 SQLite 事务后才返回 `{ eventId, sequence, syncedAt, duplicate }`；Android 仅收到匹配 ACK 后标记已同步。同设备同 eventId 同内容返回原 ACK（duplicate=true）；字段变化返回 409 event_conflict，不覆盖旧正文。不同设备事件 ID 空间独立。401 停止重试并提示重新配对；400/409 保留队列并提示处理；网络/5xx 可退避重试，不丢弃事件。换服务器时旧队列不得自动迁移。
 
 网页 GET `/api/v1/messages?after=0`（Cookie）返回 `{ messages, nextCursor }`，按 sequence 升序每页最多 100 条；每条包含 sequence/deviceId/eventId/sender/body/subscriptionId/receivedAt/syncedAt、simKey、isRead（boolean）、readVersion（非负整数）。nextCursor 使用不透明字符串处理；拉取至空页。本阶段为追加收件流，不实现搜索、删除、通知或发件；阅读状态另走下述独立增量流。Android 的本地 outgoing 记录不得通过本接口伪装为 incoming。
@@ -62,7 +66,7 @@ Android 必须先本地持久化事件及 eventId，再上传；网络重试携�
 ## 交付边界
 
 - 已实现：本文件列出的服务端接口、数据库 v1、容器部署与测试。
-- Android 已实现：服务器连接页、Keystore 凭证、绑定配对 generation 的持久 outbox、JobScheduler 及匹配 ACK 后确认。只上传配对后新短信，历史记录不迁移；待真机联调。
+- Android 已实现：服务器连接页、Keystore 凭证、绑定配对 generation 的持久 outbox、JobScheduler 及匹配 ACK 后确认。自动补漏限于本次启用并授权后的系统收件箱。历史短信可在网关预览并确认后手动补入。已有本地记录和旧配对队列不自动转移。
 - PWA 已接入：真实登录/前台会话恢复、配对管理、读取收件流；跨浏览器已读/未读同步已接入；发件、通知和 iOS 真机体验待验证。
 - 真机下一步：明确选择测试后端，验证断网补传、重启和去重；不能把接口测试当成真实短信闭环。
 - 用户已决定：当前小米发送确认框仅记录为机型限制，不继续专门适配或调查，不阻塞 P1。

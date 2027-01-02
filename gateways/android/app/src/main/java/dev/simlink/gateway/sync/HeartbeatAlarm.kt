@@ -47,6 +47,7 @@ class HeartbeatReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in setOf(HeartbeatAlarm.ACTION, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) return
         val app = context.applicationContext
+        dev.simlink.gateway.recovery.SmsRecovery.wake(app)
         // Rearm before any queued/network work, so a timeout cannot break the alarm chain.
         HeartbeatAlarm.ensure(app, reset = true)
         val pending = goAsync()

@@ -24,6 +24,7 @@ class SyncRunner(private val context: Context) {
     private fun runExclusive(cancellation: RequestCancellation, heartbeatAlreadySent: Boolean): Boolean {
         SyncDiagnostics.record(SyncDiagnostics.Phase.SYNC_STARTED)
         val connection = connections.current() ?: return false
+        dev.simlink.gateway.recovery.SmsRecovery.wake(context)
         dev.simlink.gateway.calls.CallCaptureScheduler.wake(context)
         if (!BuildConfig.DEBUG && connection.server.startsWith("http:")) {
             connections.pause(connection.generation, "发布版只允许 HTTPS，请重新配对")
@@ -43,6 +44,8 @@ class SyncRunner(private val context: Context) {
             override fun notice(generation: String, notice: String) = connections.notice(generation, notice)
         }
         var inventorySupported = false
+        val calls = dev.simlink.gateway.calls.CallStore(context)
+        val drainUntil = SystemClock.elapsedRealtime() + 60_000L
         val smsRetry = SyncEngine(storage, { event, token ->
             val body = JSONObject().put("eventId", event.id).put("sender", event.address).put("body", event.body)
                 .put("subscriptionId", if (event.subId >= 0) event.subId else JSONObject.NULL).put("receivedAt", event.time)
@@ -62,7 +65,7 @@ class SyncRunner(private val context: Context) {
                 }) {
                     if (cancellation.stopped.get() || connections.current()?.generation != connection.generation) throw dev.simlink.gateway.connection.Cancelled()
                     try {
-                        val result = api.upload(body, token)
+                        val result = api.upload(body, token, event.manual)
                         UploadAck(result.getString("eventId"), result.getLong("sequence"), result.getLong("syncedAt"))
                     } catch (error: ApiFailure) {
                         throw UploadFailure(error.status, error.hasRetryAfter)
@@ -101,7 +104,9 @@ class SyncRunner(private val context: Context) {
             } catch (error: ApiFailure) {
                 throw UploadFailure(error.status, error.hasRetryAfter)
             }
-        }, maxEvents = if (dev.simlink.gateway.calls.CallStore(context).pending(connection.generation) > 0) 8 else 40).run()
+        }, maxEvents = if (calls.pending(connection.generation) > 0) 8 else 40, continueBatch = {
+            !heartbeatAlreadySent && SystemClock.elapsedRealtime() < drainUntil && calls.pending(connection.generation) == 0
+        }).run()
         val callsRetry = dev.simlink.gateway.calls.CallSync(context).run(connection, api, cancellation)
         return smsRetry || callsRetry
     }

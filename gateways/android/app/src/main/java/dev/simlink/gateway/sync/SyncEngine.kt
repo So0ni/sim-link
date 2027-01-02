@@ -1,6 +1,6 @@
 package dev.simlink.gateway.sync
 
-class UploadEvent(val id: String, val address: String, val body: String, val subId: Int, val time: Long, val simKey: String? = null)
+class UploadEvent(val id: String, val address: String, val body: String, val subId: Int, val time: Long, val simKey: String? = null, val manual: Boolean = false)
 class SyncTarget(val generation: String, val enabled: Boolean, val token: () -> String)
 data class UploadAck(val eventId: String, val sequence: Long, val syncedAt: Long)
 class UploadFailure(val status: Int, val hasRetryAfter: Boolean = false) : Exception()
@@ -22,14 +22,20 @@ class SyncEngine(
     private val upload: (UploadEvent, String) -> UploadAck,
     private val cancelled: () -> Boolean,
     private val heartbeat: (String) -> Unit = {},
-    private val maxEvents: Int = 40
+    private val maxEvents: Int = 40,
+    private val continueBatch: () -> Boolean = { false }
 ) {
     fun run(): Boolean {
         val config = storage.target() ?: return false
         if (!config.enabled) return false
         val token = try {
             config.token()
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            // A temporarily unavailable Keystore after a reboot must not detach the gateway.
+            if (error is java.io.IOException || error is java.security.KeyStoreException || error is java.security.ProviderException) {
+                storage.notice(config.generation, "暂时无法读取凭证，等待重试")
+                return true
+            }
             storage.pause(config.generation, "凭证无法读取，请重新配对")
             return false
         }
@@ -48,7 +54,9 @@ class SyncEngine(
         } catch (_: Exception) {
             heartbeatRetry = true
         }
-        repeat(maxEvents) {
+        var remaining = maxEvents
+        while (remaining > 0) {
+            remaining--
             if (cancelled()) return true
             if (storage.currentGeneration() != config.generation) return false
             val event = storage.next(config.generation) ?: return heartbeatRetry
@@ -78,6 +86,8 @@ class SyncEngine(
                 if (!cancelled()) storage.notice(config.generation, "连接或回执未确认，保留队列等待重试")
                 return true
             }
+            // A healthy import should not hit JobScheduler exponential backoff every 40 rows.
+            if (remaining == 0 && !heartbeatRetry && !cancelled() && continueBatch()) remaining = maxEvents
         }
         return heartbeatRetry || storage.next(config.generation) != null
     }

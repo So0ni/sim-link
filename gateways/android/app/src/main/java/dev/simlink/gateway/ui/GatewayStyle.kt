@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.*
 import dev.simlink.gateway.R
+import dev.simlink.gateway.sync.QueueCounts
 
 /** Shared native components. Colors are generated from design/tokens/tokens.json. */
 class GatewayStyle(private val context: Context) {
@@ -52,6 +53,31 @@ class GatewayStyle(private val context: Context) {
             LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(10) }
         )
         addView(label("SIMLink Gateway", 16f, ink, true))
+    }
+    internal fun queueSummary(counts: QueueCounts) = LinearLayout(context).apply {
+        setPadding(0, dp(12), 0, dp(8))
+        fun metric(name: String, count: Int, tone: Int = ink) {
+            addView(
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    contentDescription = "$name $count"
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                    val number = label(count.toString(), 22f, tone, true)
+                    number.gravity = Gravity.CENTER
+                    number.setPadding(0, 0, 0, 0)
+                    addView(number)
+                    val caption = label(name, 14f, muted)
+                    caption.gravity = Gravity.CENTER
+                    caption.setPadding(0, dp(2), 0, 0)
+                    addView(caption)
+                },
+                LinearLayout.LayoutParams(0, -2, 1f)
+            )
+        }
+        metric("待同步", counts.pending)
+        metric("需处理", counts.blocked, if (counts.blocked > 0) warningText else ink)
+        metric("已同步", counts.done)
     }
     fun statusHeading(resource: Int, title: String, attention: Boolean = false) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
@@ -118,14 +144,14 @@ class GatewayStyle(private val context: Context) {
         imageTintList = ColorStateList.valueOf(color)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
-    fun section(title: String) = label(title, 20f, bold = true).apply {
+    fun section(title: String) = label(title, 18f, bold = true).apply {
         isAccessibilityHeading = true
-        setPadding(0, dp(24), 0, dp(6))
+        setPadding(0, dp(20), 0, dp(4))
     }
     fun row(resource: Int, title: String, detail: String, block: (() -> Unit)? = null) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = dp(72)
-        setPadding(0, dp(12), 0, dp(12))
+        minimumHeight = dp(64)
+        setPadding(0, dp(10), 0, dp(10))
         addView(
             icon(resource, if (block == null) muted else blue).apply {
                 background = shape(if (block == null) subtle else selected, 12)
@@ -146,6 +172,22 @@ class GatewayStyle(private val context: Context) {
             background = RippleDrawable(ColorStateList.valueOf(selected), null, shape(Color.WHITE, 0))
             isFocusable = true
             setOnClickListener { block() }
+        }
+    }
+    fun toggle(title: String, checked: Boolean, enabled: Boolean, block: () -> Unit) = Switch(context).apply {
+        text = title
+        textSize = 16f
+        minHeight = dp(48)
+        setTextColor(if (enabled) ink else muted)
+        isChecked = checked
+        isEnabled = enabled
+        switchPadding = dp(12)
+        setOnCheckedChangeListener { button, next ->
+            // Both dragging the thumb and tapping the row must pass the same consent check.
+            if (next != checked) {
+                button.isChecked = checked
+                block()
+            }
         }
     }
     fun decorateField(field: EditText) = field.apply {

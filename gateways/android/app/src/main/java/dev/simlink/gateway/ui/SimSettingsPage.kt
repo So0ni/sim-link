@@ -48,24 +48,23 @@ class SimSettingsPage(
                 content.removeView(progress)
                 when {
                     snapshot?.status == "permission_required" -> {
-                        content.addView(note("请先允许读取 SIM，以区分不同卡槽。"))
+                        content.addView(note("需要读取 SIM 权限"))
                         request("授权读取 SIM", Manifest.permission.READ_PHONE_STATE)
                     }
                     snapshot?.status != "available" -> content.addView(note("暂时无法读取卡槽，请稍后重试。"))
-                    cards.isEmpty() -> content.addView(note("未识别到活动 SIM，请检查卡槽和系统中的 SIM 开关。"))
+                    cards.isEmpty() -> content.addView(note("未识别到 SIM 卡，请检查卡槽和系统开关。"))
                     else -> {
-                        content.addView(note("号码仅用于显示。请先核对，确认后才会保存到已配对的服务器。"))
                         val canRead = granted(Manifest.permission.READ_PHONE_NUMBERS)
                         cards.forEach { (mapping, number) -> card(mapping, connection, canRead, number.takeIf { canRead }) }
                         if (!canRead) {
-                            content.addView(style.section("自动读取本机号码"))
-                            content.addView(note("可选。运营商可能没有提供号码。跳过授权也能手动填写，不影响短信收发。"))
+                            content.addView(style.section("本机号码"))
+                            content.addView(note("可选，运营商可能未提供号码。"))
                             request("允许读取本机号码", Manifest.permission.READ_PHONE_NUMBERS)
                         }
                         if (connection?.enabled != true) {
                             content.addView(note("配对并开启同步后，可将号码保存到网页。"))
                         } else {
-                            content.addView(note("已有号码可在网页的「设备」中修改。换卡后请重新核对。"))
+                            content.addView(note("在网页「设备」中修改已有号码。"))
                         }
                     }
                 }
@@ -146,7 +145,7 @@ class SimSettingsPage(
             addView(field)
         }
         val dialog = AlertDialog.Builder(activity).setTitle(title)
-            .setMessage("请核对本机号码。将保存到 ${connection.server}，不会覆盖已有的其他号码。")
+            .setMessage("号码仅用于显示，将保存到 ${connection.server}，不会覆盖已有号码。")
             .setView(box).setNegativeButton("取消", null).setPositiveButton("确认保存", null).show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val value = normalizeSimNumber(field.text.toString())
