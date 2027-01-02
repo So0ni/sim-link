@@ -41,5 +41,5 @@ dependencies {
         constraints { implementation("androidx.fragment:fragment:1.8.9") }
     }
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20260719")
+    testImplementation("org.json:json:20261213")
 }
