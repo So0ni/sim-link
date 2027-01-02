@@ -38,6 +38,7 @@ await writeFile(
       engines: pkg.engines,
       scripts: { deploy: "node deploy.mjs", dev: "wrangler dev --local" },
       devDependencies: { wrangler: pkg.devDependencies.wrangler },
+      overrides: pkg.overrides,
     },
     null,
     2,

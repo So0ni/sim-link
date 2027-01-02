@@ -26,5 +26,10 @@
   },
   "dependencies": {
     "http_ece": "1.2.0"
+  },
+  "overrides": {
+    "miniflare": {
+      "ws": "8.23.4"
+    }
   }
 }

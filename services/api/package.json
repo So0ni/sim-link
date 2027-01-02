@@ -18,5 +18,10 @@
     "fastify": "5.12.10",
     "web-push": "3.6.7"
   },
+  "overrides": {
+    "@fastify/static": {
+      "glob": "15.0.21"
+    }
+  },
   "license": "MIT"
 }
