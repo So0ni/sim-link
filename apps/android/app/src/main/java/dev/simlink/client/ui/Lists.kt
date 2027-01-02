@@ -2,12 +2,14 @@ package dev.simlink.client.ui
 
 import android.app.AlertDialog
 import android.content.Intent
-import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.*
+import androidx.core.graphics.drawable.toDrawable
 import dev.simlink.client.*
 import dev.simlink.client.data.*
 
@@ -15,7 +17,7 @@ internal fun MainActivity.header(title: String, detail: Boolean = false, subtitl
     val bar = page.put(row().pad(18, 12))
     if (detail) {
         bar.button("返回", Glyph.BACK) { returnToList() }
-        bar.gap(12)
+        bar.gap(6)
     }
     val text = bar.flex(col())
     text.put(label(title, if (detail) 19 else 30, ink, true, if (detail) 2 else 1).apply { isAccessibilityHeading = true })
@@ -33,20 +35,28 @@ internal fun MainActivity.content(): LinearLayout {
             isFillViewport = true
         }
     )
-    val content = col().pad(20, 12)
+    val content = col().pad(20, 6)
     scroll.addView(content, fill, wrap)
     return content
 }
 
-internal fun MainActivity.empty(title: String, description: String, icon: Glyph = Glyph.CHAT): View = col().pad(26, 38).apply {
+internal fun MainActivity.empty(
+    title: String,
+    description: String = "",
+    icon: Glyph = Glyph.CHAT,
+    button: String = "刷新",
+    onClick: () -> Unit = { model.refresh() }
+): View = col().pad(22, 32).apply {
     gravity = Gravity.CENTER
-    put(round(icon), dp(60), dp(60))
-    gap(18)
+    put(round(icon), dp(56), dp(56))
+    gap(16)
     put(label(title, 19, ink, true).apply { gravity = Gravity.CENTER })
-    gap(8)
-    put(label(description, 14, gray).apply { gravity = Gravity.CENTER })
-    gap(18)
-    put(action("刷新") { model.refresh() }, wrap)
+    if (description.isNotEmpty()) {
+        gap(6)
+        put(label(description, 14, gray).apply { gravity = Gravity.CENTER })
+    }
+    gap(16)
+    put(action(button, button != "刷新") { onClick() }, wrap)
 }
 
 internal class Rows<T>(initial: List<T>, private val build: (T) -> View) : BaseAdapter() {
@@ -63,17 +73,24 @@ internal class Rows<T>(initial: List<T>, private val build: (T) -> View) : BaseA
 
 internal fun MainActivity.list(chat: Boolean = false): ListView = ListView(this).apply {
     tag = if (chat)"chat" else "list"
-    divider = ColorDrawable(line)
+    divider = line.toDrawable()
     dividerHeight = if (chat) 0 else 1
     isVerticalScrollBarEnabled = false
-    selector = ColorDrawable(0)
+    selector = 0.toDrawable()
     isSaveEnabled = false
 }
 
 private fun MainActivity.filters(filter: Filters, phone: Boolean, apply: () -> Unit) {
+    val history = data.sims.any { !it.active } || data.messages.any { data.sim(it.key.line) == null } || data.calls.any { data.sim(it.line) == null }
+    if (filter.line == "history" && !history) filter.line = null
     if (filter.line != null && filter.line != "history" && data.sims.none { it.id == filter.line && it.active }) filter.line = null
     val container = page.put(row().pad(18, 0))
-    val search = container.flex(row().apply { background = shape(mist, 18) })
+    val search = container.flex(
+        row().apply {
+            setAddStatesFromChildren(true)
+            background = inputSurface()
+        }
+    )
     search.gap(14)
     search.put(icon(Glyph.SEARCH, gray, 19), dp(20), dp(20))
     lateinit var clear: View
@@ -82,9 +99,18 @@ private fun MainActivity.filters(filter: Filters, phone: Boolean, apply: () -> U
             clear.visibility = if (it.isEmpty()) View.GONE else View.VISIBLE
             filter.query = it
             apply()
-        }.apply { background = null }
+        }.apply {
+            background = null
+            pad(9, 10)
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setOnEditorActionListener { v, action, _ ->
+                if (action != EditorInfo.IME_ACTION_SEARCH) return@setOnEditorActionListener false
+                getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(v.windowToken, 0)
+                true
+            }
+        }
     )
-    clear = search.button("清除搜索", Glyph.CLOSE) { field.setText("") }
+    clear = search.button("清除搜索", Glyph.CLOSE) { field.setText("") }.apply { background = null }
     clear.visibility = if (filter.query.isEmpty()) View.GONE else View.VISIBLE
     container.gap(8)
     val toggle = container.put(
@@ -93,7 +119,13 @@ private fun MainActivity.filters(filter: Filters, phone: Boolean, apply: () -> U
             drawPage()
         }
     )
-    toggle.isSelected = filter.only
+    toggle.asChoice(filter.only, single = false)
+    val available = data.sims.filter { it.active }
+    if (available.isEmpty() && !history) {
+        page.gap(12)
+        page.rule()
+        return
+    }
     val rail = page.put(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false })
     val tabs = row().pad(8, 0)
     rail.addView(tabs)
@@ -105,7 +137,7 @@ private fun MainActivity.filters(filter: Filters, phone: Boolean, apply: () -> U
                 drawPage()
             }
         )
-        item.isSelected = selected
+        item.asChoice(selected)
         item.contentDescription = title
         val text = item.put(label(title, 15, if (selected)blue else gray, selected, 1).pad(12, 13), wrap)
         text.maxWidth = dp(200)
@@ -113,9 +145,9 @@ private fun MainActivity.filters(filter: Filters, phone: Boolean, apply: () -> U
         item.put(View(this).apply { if (selected) background = shape(blue, 3) }, fill, dp(3))
         if (selected) rail.post { rail.scrollTo((item.left - dp(16)).coerceAtLeast(0), 0) }
     }
-    tab(null, "全部")
-    data.sims.filter { it.active }.forEach { tab(it.id, data.label(it)) }
-    if (data.sims.any { !it.active } || data.messages.any { data.sim(it.key.line) == null } || data.calls.any { data.sim(it.line) == null }) tab("history", "历史与未知")
+    tab(null, "全部 SIM")
+    available.forEach { tab(it.id, data.label(it)) }
+    if (history) tab("history", "历史")
     page.rule()
 }
 
@@ -128,32 +160,51 @@ private fun <T> MainActivity.filtered(
 ) {
     val rows = Rows<T>(emptyList(), build)
     val list = list()
-    val hasFilter = { filter.line != null || filter.only || filter.query.isNotBlank() }
     val frame = FrameLayout(this)
-    val placeholder = FrameLayout(this)
+    val placeholder = ScrollView(this)
+    val glyph = if (phone) Glyph.CALL else Glyph.CHAT
     fun reload() {
         rows.values = items.filter { match(it, filter.query.trim()) }
         list.setSelection(0)
+        val isEmpty = rows.count == 0
+        list.visibility = if (isEmpty) View.GONE else View.VISIBLE
+        placeholder.visibility = if (isEmpty) View.VISIBLE else View.GONE
         placeholder.removeAllViews()
-        if (rows.count == 0) {
-            val heading = when {
-                hasFilter() -> "没有匹配的记录"
-                phone -> if (data.callsAvailable) "暂无来电" else "服务器暂不支持来电"
-                else -> "暂无短信"
+        if (!isEmpty || state.initialSync) return
+        val panel = col()
+        val message = when {
+            filter.line != null || filter.only || filter.query.isNotBlank() -> {
+                val title = when {
+                    filter.query.isNotBlank() -> "没有搜索结果"
+                    filter.only -> if (phone) "暂无未接来电" else "没有未读短信"
+                    phone -> "暂无来电"
+                    else -> "暂无短信"
+                }
+                empty(title, icon = glyph, button = "清除筛选") {
+                    filter.query = ""
+                    filter.only = false
+                    filter.line = null
+                    drawPage()
+                }
             }
-            val helper = when {
-                hasFilter() -> "试试其他关键词或切换 SIM 范围"
-                data.devices.isEmpty() -> "前往「设备」配对一台留守网关"
-                phone -> "在网关开启来电同步后，新来电会显示在这里"
-                else -> "网关收到的新短信会自动同步到这里"
+            state.problem.isNotEmpty() -> empty("暂时无法加载", icon = glyph)
+            phone && !data.callsAvailable -> empty("服务器暂不支持来电", icon = glyph)
+            data.devices.isEmpty() -> empty("尚未配对网关", icon = Glyph.PHONE, button = "前往设备") {
+                nav.tab = Tab.DEVICES
+                drawPage()
+                model.refresh()
             }
-            placeholder.addView(empty(heading, helper, if (phone)Glyph.CALL else Glyph.CHAT))
+            phone -> empty("暂无来电", "请在网关开启来电同步", glyph)
+            else -> empty("暂无短信", icon = glyph)
         }
+        panel.put(message)
+        if (phone && data.moreCalls) panel.put(action("加载更早来电") { model.more() })
+        placeholder.addView(panel)
     }
     filters(filter, phone, ::reload)
     page.flex(frame)
     frame.addView(list, fill, fill)
-    frame.addView(placeholder, fill, wrap)
+    frame.addView(placeholder, fill, fill)
     if (phone && data.moreCalls) list.addFooterView(action("加载更早来电") { model.more() })
     list.adapter = rows
     reload()
@@ -173,7 +224,7 @@ internal fun MainActivity.inbox() {
         val unread = thread.unread.size
         val q = f.query.trim()
         val preview = if (q.isEmpty() || thread.title.contains(q, true)) thread.last else thread.timeline.lastOrNull { it.body.contains(q, true) } ?: thread.last
-        val view = row().pad(18, 14).tap {
+        val view = row().pad(18, 15).tap {
             nav.open(thread.key, if (q.isNotEmpty()) preview.sms?.reading?.sequence else null)
             drawPage()
         }
@@ -186,23 +237,34 @@ internal fun MainActivity.inbox() {
                 gravity = Gravity.CENTER
                 background = shape(if (unread > 0) light else mist, 24)
             },
-            dp(46),
-            dp(46)
+            dp(42),
+            dp(42)
         )
-        view.gap(13)
+        view.gap(12)
         val lines = view.flex(col())
         val head = lines.put(row())
         head.flex(label(thread.title, 17, ink, unread > 0, 1))
         head.gap(8)
-        head.put(label(time(preview.at), 12, if (unread > 0) blue else gray))
+        head.put(label(time(preview.at), 13, if (unread > 0) blue else gray))
         lines.gap(5)
-        lines.put(label((if (preview.command != null)"我： " else "") + preview.body.ifBlank { "空短信" }, 15, gray, false, 2))
+        lines.put(label((if (preview.command != null)"我：" else "") + preview.body.ifBlank { "空短信" }, 15, gray, false, 2))
         lines.gap(6)
         val meta = lines.put(row())
-        meta.flex(label(data.label(thread.key.line), 12, gray, false, 1))
+        meta.flex(label(data.label(thread.key.line), 13, gray, false, 1))
+        val issue = when (preview.command?.state) {
+            "failed" -> "发送失败"
+            "rejected" -> "未发送"
+            "partial", "unknown" -> "待核对"
+            else -> null
+        }
+        if (issue != null) {
+            meta.gap(6)
+            meta.put(label(issue, 13, tone(preview.command), true))
+        }
         if (unread > 0) {
+            meta.gap(6)
             meta.put(
-                label(if (unread > 99)"99+" else unread.toString(), 12, paper, true).pad(7, 2).apply {
+                label(if (unread > 99)"99+" else unread.toString(), 13, paper, true).pad(7, 1).apply {
                     background = shape(blue, 12)
                     contentDescription = "$unread 条未读"
                 }
@@ -238,21 +300,26 @@ internal fun MainActivity.calls() {
             go(Detail.Phone(call.id))
             if (!call.viewed) model.view(call.id)
         }
-        view.put(round(Glyph.CALL, tone), dp(46), dp(46))
-        view.gap(13)
+        view.put(round(Glyph.CALL, tone), dp(42), dp(42))
+        view.gap(12)
         val lines = view.flex(col())
         val head = lines.put(row())
         head.flex(label(call.title, 17, if (tone == red) red else ink, !call.viewed, 1))
         head.gap(8)
-        head.put(label(time(call.at), 12, gray))
+        head.put(label(time(call.at), 13, gray))
         lines.gap(6)
-        lines.put(label(call.status + "   ·   " + data.label(call.line), 14, gray, false, 1))
+        val meta = lines.put(row())
+        meta.flex(label("${call.status} · ${data.label(call.line)}", 14, gray, false, 1))
+        if (!call.viewed) {
+            meta.gap(6)
+            meta.put(label("未查看", 13, blue, true))
+        }
         view
     }
 }
 
 internal fun MainActivity.callDetail(id: Long) {
-    header("通话详情", true)
+    header("来电详情", true)
     val body = content()
     val call = data.calls.find { it.id == id } ?: run {
         body.put(empty("没有找到来电", "请刷新后重试"))
@@ -272,13 +339,13 @@ internal fun MainActivity.callDetail(id: Long) {
     body.gap(8)
     body.put(label(call.status, 16, tone, true), wrap)
     body.gap(26)
-    val summary = body.put(col().pad(18).apply { background = shape(mist) })
-    summary.put(label(data.label(call.line), 16, ink, true))
-    summary.gap(8)
-    summary.put(label(time(call.at, true), 14, gray))
+    val summary = body.put(col().pad(16, 4).apply { background = shape(mist) })
+    summary.valueRow("SIM", data.label(call.line))
+    summary.rule()
+    summary.valueRow("时间", time(call.at, true))
     if (call.kind == "incoming") {
-        summary.gap(6)
-        summary.put(label("通话时长  ${call.seconds / 60} 分 ${call.seconds % 60} 秒", 14, gray))
+        summary.rule()
+        summary.valueRow("时长", "${call.seconds / 60} 分 ${call.seconds % 60} 秒")
     }
     body.gap(24)
     if (call.number != null) {

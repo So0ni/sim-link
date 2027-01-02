@@ -1,5 +1,6 @@
 package dev.simlink.client.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
@@ -7,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
@@ -14,8 +16,10 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.*
 import androidx.core.graphics.PathParser
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -28,6 +32,7 @@ internal val light = 0xffebf3ff.toInt()
 internal val mist = 0xfff5f7fa.toInt()
 internal val gray = 0xff586579.toInt()
 internal val line = 0xffdfe5ed.toInt()
+internal val attention = 0xfffff5e4.toInt()
 internal val green = 0xff187344.toInt()
 internal val red = 0xffbc2436.toInt()
 internal val amber = 0xff885300.toInt()
@@ -46,6 +51,32 @@ internal fun <T : View> T.tap(color: Int = paper, radius: Int = 16, action: () -
     minimumHeight = context.dp(48)
     setOnClickListener { action() }
 }
+private fun View.asButton() {
+    accessibilityDelegate = object : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = "android.widget.Button"
+        }
+    }
+}
+
+internal fun View.asChoice(selected: Boolean, single: Boolean = true) {
+    isSelected = selected
+    accessibilityDelegate = object : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = if (single) "android.widget.RadioButton" else "android.widget.ToggleButton"
+            info.isCheckable = true
+            AccessibilityNodeInfoCompat.wrap(info).isChecked = selected
+        }
+    }
+}
+
+internal fun Context.inputSurface() = StateListDrawable().apply {
+    addState(intArrayOf(android.R.attr.state_focused), shape(light, 15, blue))
+    addState(intArrayOf(), shape(mist, 15))
+}
+
 internal fun Context.col() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 internal fun Context.row() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
 internal fun <T : View> LinearLayout.put(v: T, w: Int = if (orientation == LinearLayout.VERTICAL) fill else wrap, h: Int = wrap, weight: Float = 0f): T {
@@ -70,6 +101,13 @@ internal fun Context.label(value: String, size: Int = 16, color: Int = ink, stro
     }
     setLineSpacing(dp(2).toFloat(), 1f)
 }
+internal fun LinearLayout.valueRow(title: String, value: String, color: Int = ink) {
+    val pair = put(context.row().pad(0, 12))
+    pair.put(context.label(title, 14, gray))
+    pair.gap(14)
+    pair.flex(context.label(value, 15, color, true).apply { gravity = Gravity.END })
+}
+
 internal fun Context.action(title: String, primary: Boolean = false, color: Int = blue, onClick: () -> Unit) = label(title, 15, if (primary) paper else color, true).pad(16, 10).apply {
     gravity = Gravity.CENTER
     minimumWidth = dp(48)
@@ -84,12 +122,7 @@ internal fun Context.action(title: String, primary: Boolean = false, color: Int 
         16,
         onClick
     )
-    accessibilityDelegate = object : View.AccessibilityDelegate() {
-        override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
-            super.onInitializeAccessibilityNodeInfo(host, info)
-            info.className = "android.widget.Button"
-        }
-    }
+    asButton()
 }
 internal fun Context.field(name: String, hintText: String, value: String = "", type: Int = InputType.TYPE_CLASS_TEXT, change: (String) -> Unit = {}) = EditText(this).apply {
     tag = name
@@ -100,14 +133,17 @@ internal fun Context.field(name: String, hintText: String, value: String = "", t
     textSize = 16f
     isSingleLine = true
     inputType = type
-    background = shape(mist, 16)
+    background = inputSurface()
     pad(14, 10)
     minimumHeight = dp(50)
     isSaveEnabled = false
     setText(value)
     setSelection(length())
     addTextChangedListener(object : TextWatcher {
-        override fun afterTextChanged(s: Editable?) = change(s.toString())
+        override fun afterTextChanged(s: Editable?) {
+            if (error != null) error = null
+            change(s.toString())
+        }
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
     })
@@ -129,10 +165,21 @@ internal enum class Glyph(val path: String) {
     NEXT("M9 6L15 12L9 18"),
     COMPOSE("M14 4H6Q3 4 3 7V18Q3 21 6 21H17Q20 21 20 18V11 M10 11L19 2L22 5L13 14L9 15Z"),
     OUTBOX("M3 11L21 3L13 21L11 13L3 11Z M11 13L21 3"),
+    EYE("M2 12Q12 -2 22 12Q12 26 2 12Z M15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12"),
+    HIDE("M3 3L21 21M2 12Q4 9 6 8 M10 5Q17 4 22 12L19 16 M2 12Q8 21 16 18M10 10A3 3 0 0 0 14 14"),
+    BELL("M9 19Q12 24 15 19M4 17H20L18 13V10A6 6 0 0 0 6 10V13Z M12 2V4"),
     LOCK("M5 10H19V21H5Z M8 10V6A4 4 0 1 1 16 6V10M12 14V17")
 }
-internal fun Context.icon(glyph: Glyph, color: Int = blue, size: Int = 24) = object : View(this) {
-    private val path = PathParser.createPathFromPathData(glyph.path)
+internal fun Context.icon(glyph: Glyph, color: Int = blue, size: Int = 24) = GlyphView(this, glyph, color, size)
+
+// Glyphs are created with a path in code, never inflated from XML.
+@SuppressLint("ViewConstructor")
+internal class GlyphView(context: Context, glyph: Glyph, color: Int, private val size: Int) : View(context) {
+    private var path = PathParser.createPathFromPathData(glyph.path)
+    fun setGlyph(glyph: Glyph) {
+        path = PathParser.createPathFromPathData(glyph.path)
+        invalidate()
+    }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
         style = Paint.Style.STROKE
@@ -140,17 +187,20 @@ internal fun Context.icon(glyph: Glyph, color: Int = blue, size: Int = 24) = obj
         strokeJoin = Paint.Join.ROUND
         strokeCap = Paint.Cap.ROUND
     }
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(resolveSize(dp(size), w), resolveSize(dp(size), h))
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(resolveSize(context.dp(size), w), resolveSize(context.dp(size), h))
     override fun onDraw(canvas: Canvas) {
-        val unit = dp(size) / 24f
-        canvas.translate((width - dp(size)) / 2f, (height - dp(size)) / 2f)
+        val pixels = context.dp(size)
+        val unit = pixels / 24f
+        canvas.translate((width - pixels) / 2f, (height - pixels) / 2f)
         canvas.scale(unit, unit)
         canvas.drawPath(path, stroke)
     }
 }
-internal fun Context.iconButton(title: String, glyph: Glyph, primary: Boolean = false, fn: () -> Unit): View = icon(glyph, if (primary) paper else blue).apply {
+internal fun Context.iconButton(title: String, glyph: Glyph, primary: Boolean = false, fn: () -> Unit) = icon(glyph, if (primary) paper else blue).apply {
     contentDescription = title
-    tap(if (primary) blue else mist, 24, fn)
+    tooltipText = title
+    tap(if (primary) blue else paper, 24, fn)
+    asButton()
 }
 internal fun LinearLayout.button(title: String, glyph: Glyph, primary: Boolean = false, fn: () -> Unit) = put(context.iconButton(title, glyph, primary, fn), context.dp(48), context.dp(48))
 internal fun Context.round(glyph: Glyph, color: Int = blue) = icon(glyph, color).apply { background = shape(if (color == red) 0xfffff0f2.toInt() else light, 24) }

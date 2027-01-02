@@ -8,7 +8,9 @@ import android.text.InputType
 import android.text.method.PasswordTransformationMethod
 import android.view.Gravity
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.*
+import androidx.core.view.isNotEmpty
 import dev.simlink.client.*
 import dev.simlink.client.data.*
 import dev.simlink.client.push.Messaging
@@ -19,21 +21,15 @@ internal fun MainActivity.login() {
     body.put(ImageView(this).apply { setImageResource(R.drawable.mark) }, dp(60), dp(60))
     body.gap(20)
     body.put(label("SIMLink", 34, ink, true))
-    body.gap(6)
-    body.put(
-        label(
-            when (state.stage) {
-                Stage.START -> "正在恢复会话…"
-                Stage.OFFLINE -> "暂时无法连接服务器，已保留登录凭证。"
-                else -> "连接你的服务器，随时查看短信与来电。"
-            },
-            15,
-            gray
-        )
-    )
-    body.gap(32)
-    if (state.stage == Stage.START) return
+    if (state.stage == Stage.START) {
+        body.gap(8)
+        body.put(label("正在恢复会话…", 15, gray))
+        return
+    }
     if (state.stage == Stage.OFFLINE) {
+        body.gap(8)
+        body.put(label("暂时离线，已保留登录凭证", 15, amber))
+        body.gap(24)
         body.put(label(state.origin, 16, ink, true))
         body.gap(20)
         body.put(action(if (state.writing) "正在连接…" else "重试连接", true) { model.authenticate(null, null) }.apply { isEnabled = !state.writing })
@@ -45,72 +41,102 @@ internal fun MainActivity.login() {
         )
         return
     }
-    body.put(label("服务器地址", 14, gray, true))
+    body.gap(34)
+    body.put(label("服务器地址 · HTTPS", 14, gray, true))
     body.gap(8)
-    body.put(
+    val server = body.put(
         field("服务器地址", "https://sim.example.com", loginAddress.ifBlank { state.origin }, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI) { loginAddress = it }.apply {
             loginAddress = text.toString()
+            imeOptions = EditorInfo.IME_ACTION_NEXT
         }
     )
     body.gap(22)
     body.put(label("管理员密码", 14, gray, true))
     body.gap(8)
-    val row = body.put(row().apply { background = shape(mist, 16) })
+    val row = body.put(
+        row().apply {
+            setAddStatesFromChildren(true)
+            background = inputSurface()
+        }
+    )
     val pwd = row.flex(
-        field("管理员密码", "输入密码", password, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD) { password = it }.apply {
+        field("管理员密码", "", password, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD) { password = it }.apply {
+            background = null
+            imeOptions = EditorInfo.IME_ACTION_DONE
             setAutofillHints(View.AUTOFILL_HINT_PASSWORD)
         }
     )
-    val toggle = row.put(
-        label("显示", 14, blue, true).pad(14).apply {
-            minimumHeight = dp(48)
-            contentDescription = "显示密码"
-        }
-    )
-    toggle.setOnClickListener {
-        val hidden = pwd.transformationMethod != null
-        pwd.transformationMethod = if (hidden)null else PasswordTransformationMethod.getInstance()
-        pwd.setSelection(pwd.length())
-        toggle.text = if (hidden)"隐藏" else "显示"
-        toggle.contentDescription = toggle.text.toString() + "密码"
+    lateinit var toggle: GlyphView
+    toggle = row.button("显示密码", Glyph.EYE) {
+        val show = pwd.transformationMethod != null
+        val cursor = pwd.selectionStart
+        pwd.transformationMethod = if (show) null else PasswordTransformationMethod.getInstance()
+        pwd.setSelection(cursor.coerceIn(0, pwd.length()))
+        toggle.setGlyph(if (show) Glyph.HIDE else Glyph.EYE)
+        toggle.contentDescription = if (show) "隐藏密码" else "显示密码"
+        toggle.tooltipText = toggle.contentDescription
+    }.apply { background = null }
+    if (state.problem.isNotBlank()) {
+        body.put(label(state.problem, 14, red).pad(0, 10).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE })
     }
-    if (state.problem.isNotBlank()) body.put(label(state.problem, 14, red).pad(0, 12))
-    body.gap(28)
-    body.put(
-        action(if (state.writing)"正在登录…" else "登录", true) {
-            if (loginAddress.isBlank() || password.isBlank()) {
-                info("请输入完整的服务器地址和密码")
-            } else {
-                model.authenticate(loginAddress, password)
-            }
-        }.apply { isEnabled = !state.writing }
-    )
-    body.gap(20)
-    val bottom = body.put(row())
-    bottom.put(icon(Glyph.LOCK, gray, 18), dp(20), dp(20))
-    bottom.gap(8)
-    bottom.flex(label("仅支持 HTTPS。密码不会保存在本机。", 13, gray))
+    fun submit() {
+        if (state.writing) return
+        try {
+            origin(loginAddress)
+        } catch (error: Notice) {
+            server.requestFocus()
+            server.error = error.message
+            return
+        }
+        if (password.isBlank()) {
+            pwd.requestFocus()
+            pwd.error = "请输入管理员密码"
+            return
+        }
+        model.authenticate(loginAddress, password)
+    }
+    pwd.setOnEditorActionListener { _, action, _ ->
+        if (action != EditorInfo.IME_ACTION_DONE) return@setOnEditorActionListener false
+        submit()
+        true
+    }
+    body.gap(26)
+    body.put(action(if (state.writing) "正在登录…" else "登录", true, onClick = ::submit).apply { isEnabled = !state.writing })
 }
 
 private fun LinearLayout.section(title: String): LinearLayout {
-    gap(14)
-    put(context.label(title, 14, gray, true).pad(4, 8))
+    gap(12)
+    put(context.label(title, 14, gray, true).pad(4, 8).apply { isAccessibilityHeading = true })
     return put(context.col().apply { background = context.shape(mist) })
 }
 
-private fun LinearLayout.entry(title: String, description: String = "", color: Int = ink, click: (() -> Unit)? = null) {
+private fun LinearLayout.entry(
+    title: String,
+    description: String = "",
+    color: Int = ink,
+    symbol: Glyph? = null,
+    click: (() -> Unit)? = null
+) {
+    if (isNotEmpty()) rule()
     val row = put(context.row().pad(16, 14))
+    if (symbol != null) {
+        row.put(context.icon(symbol, blue, 21), context.dp(22), context.dp(22))
+        row.gap(12)
+    }
     val lines = row.flex(context.col())
     lines.put(context.label(title, 16, color, true))
     if (description.isNotBlank()) {
-        lines.gap(6)
+        lines.gap(4)
         lines.put(context.label(description, 14, gray))
     }
     if (click != null) {
-        row.gap(8)
-        row.put(context.icon(Glyph.NEXT, gray, 20), context.dp(20), context.dp(20))
+        if (color == ink) {
+            row.gap(8)
+            row.put(context.icon(Glyph.NEXT, gray, 20), context.dp(20), context.dp(20))
+        }
         row.tap(mist, 16, click)
     }
+    row.minimumHeight = context.dp(if (description.isBlank()) 56 else 72)
 }
 
 internal fun MainActivity.settings() {
@@ -122,39 +148,51 @@ internal fun MainActivity.settings() {
     val lines = heading.flex(col())
     lines.put(label("SIMLink", 20, ink, true))
     lines.gap(3)
-    lines.put(label("Android 客户端 · ${BuildConfig.VERSION_NAME}", 13, gray))
+    lines.put(label(state.origin, 14, gray))
     val account = body.section("账户")
-    account.entry("当前服务器", state.origin)
-    account.entry("登录设备", "查看并管理已登录的会话") { model.sessions() }
+    account.entry("登录设备", symbol = Glyph.PHONE) { model.sessions() }
+    account.entry("隐私与安全", symbol = Glyph.LOCK) {
+        dialog(
+            AlertDialog.Builder(this).setTitle("隐私与安全")
+                .setMessage("仅从服务器同步记录，不读取本机 SIM、短信或通话记录。\n\n历史记录仅缓存在内存中。登录凭证和待核对的发件请求在本机加密保存，不保存密码。")
+                .setPositiveButton("关闭", null)
+        )
+    }
     val push = body.section("通知")
     when {
-        !Messaging.configured(this) -> push.entry("此版本未配置 FCM", "打开应用时仍会自动同步短信与来电。")
+        !Messaging.configured(this) -> push.entry("推送通知", "此版本未配置 FCM", symbol = Glyph.BELL)
         state.subscription -> {
-            push.entry("通知已注册", "默认隐藏短信正文和号码")
+            push.entry("通知已注册", "隐藏短信正文和号码", symbol = Glyph.BELL)
             push.entry("发送测试通知", color = blue) { model.testPush() }
             push.entry("关闭通知", color = red) { model.stopPush() }
         }
-        else -> push.entry("开启短信与未接来电通知", "需要服务器启用 FCM 和系统授权", blue) { allowNotifications() }
+        else -> push.entry("开启短信与未接来电通知", "需服务器支持 FCM 和系统授权", symbol = Glyph.BELL) { allowNotifications() }
     }
-    push.entry("系统通知设置") {
+    push.entry("系统通知设置", symbol = Glyph.OPTIONS) {
         startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
     }
-    body.section("隐私与安全").entry("仅连接远程网关", "本机不读取 SIM、短信或通话记录。历史记录仅在当前会话的内存中缓存。")
-    body.gap(28)
+    body.gap(24)
     body.put(
         action("退出登录", color = red) {
             confirm("退出登录？", "退出将清除本机登录凭证、缓存和草稿，已提交的发件仍可能执行。", "退出") { model.logout() }
         }
     )
-    body.gap(20)
+    body.gap(14)
+    body.put(label("Android · ${BuildConfig.VERSION_NAME}", 13, gray).apply { gravity = Gravity.CENTER })
+    body.gap(16)
 }
 
 internal fun MainActivity.sessions(rows: List<Browser>) {
-    val titles = rows.map { row -> row.name + (if (row.current)"（当前）" else "") + "\n最近活动  " + time(row.last, true) }
+    val sessions = rows.sortedByDescending { it.current }
+    val titles = sessions.map { row -> row.name + (if (row.current) "（当前）" else "") + "\n最近活动  " + time(row.last, true) }
     dialog(
         AlertDialog.Builder(this).setTitle("登录设备").setItems(titles.toTypedArray()) { _, index ->
-            val item = rows[index]
-            if (item.current) info("请在设置中退出当前账户") else confirm("退出该设备？", item.name, "确认退出") { model.signOut(item.id) }
+            val item = sessions[index]
+            if (item.current) {
+                info("请在设置中退出当前账户")
+            } else {
+                confirm("退出该设备？", "${item.name}\n关联会话和通知将失效。", "确认退出") { model.signOut(item.id) }
+            }
         }.setNegativeButton("关闭", null)
     )
 }
@@ -168,7 +206,7 @@ private fun MainActivity.simDialog(sim: Sim) {
     fields.put(label("号码备注", 14, gray))
     fields.gap(6)
     val number = fields.put(field("号码备注", "选填", sim.number, InputType.TYPE_CLASS_PHONE))
-    val builder = AlertDialog.Builder(this).setTitle("编辑 SIM").setView(fields).setNegativeButton("取消", null).setPositiveButton("保存", null)
+    val builder = AlertDialog.Builder(this).setTitle("编辑 SIM").setView(ScrollView(this).apply { addView(fields) }).setNegativeButton("取消", null).setPositiveButton("保存", null)
     val sheet = dialog(builder)
     sheet.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
         val phone = number.text.toString().trim()
@@ -187,9 +225,12 @@ internal fun MainActivity.devices() {
     bar.gap(10)
     bar.button("配对新网关", Glyph.PLUS, true) { model.pair(null) }
     val body = content()
-    if (data.devices.isEmpty()) {
-        body.put(empty("还没有网关", "请在留守手机上安装 SIMLink Gateway，使用右上角的加号生成配对码。", Glyph.PHONE))
-        body.put(action("配对新网关", true) { model.pair(null) })
+    if (data.devices.isEmpty() && !state.initialSync) {
+        if (state.problem.isNotEmpty()) {
+            body.put(empty("暂时无法加载", icon = Glyph.PHONE))
+        } else {
+            body.put(empty("尚未配对网关", "使用 SIMLink Gateway 扫码配对", Glyph.PHONE, "配对新网关") { model.pair(null) })
+        }
     }
     for (device in data.devices) {
         val head = body.put(row().pad(0, 8))
@@ -198,19 +239,33 @@ internal fun MainActivity.devices() {
         val text = head.flex(col())
         text.put(label(device.name, 20, ink, true))
         text.gap(3)
-        text.put(label(device.contact + " · " + time(device.last), 14, gray))
-        val status = body.section("网关状态")
-        status.entry("远程发送", if (device.sending)"已开启" else "未开启或未授权")
+        val last = if (device.last > 0) " · ${time(device.last)}" else ""
+        text.put(label(device.contact + last, 14, if (device.presence == "offline") amber else gray))
+        body.gap(10)
+        body.put(col().pad(16, 0).apply { background = shape(mist) }).valueRow(
+            "远程发送",
+            if (device.sending) "已开启" else "未开启或未授权",
+            if (device.sending) green else gray
+        )
         val cards = data.sims.filter { it.line.device == device.id }
         val simList = body.section("SIM 卡")
         if (cards.isEmpty()) simList.entry("尚未上报卡片", "请在网关检查权限")
         for (sim in cards) {
-            simList.entry(sim.title, listOf(sim.status, "卡槽 ${sim.slot}", sim.number).filter { it.isNotBlank() }.joinToString(" · ")) { simDialog(sim) }
+            val detail = buildList {
+                add(sim.status)
+                if (sim.name.isNotBlank() || sim.number.isNotBlank()) add("卡槽 ${sim.slot}")
+                if (sim.number.isNotBlank() && sim.number != sim.title) add(sim.number)
+            }
+            simList.entry(sim.title, detail.joinToString(" · "), symbol = Glyph.SIM) { simDialog(sim) }
             if (sim.state == "inactive") {
                 val target = cards.find { it.id == sim.target }
                 val choices = cards.filter { it.active }
                 if (target != null) {
-                    simList.entry("取消关联 · ${target.title}", color = blue) { model.link(sim.id, null) }
+                    simList.entry("取消关联 · ${target.title}", color = blue) {
+                        confirm("取消关联？", "${sim.title} 的历史记录将从 ${target.title} 的筛选结果中移除。原短信保留。", "取消关联") {
+                            model.link(sim.id, null)
+                        }
+                    }
                 } else if (choices.isNotEmpty()) {
                     simList.entry("关联历史记录", color = blue) {
                         dialog(
@@ -246,9 +301,10 @@ internal fun MainActivity.invitation(invite: Invitation) {
         return
     }
     val body = col().pad(22, 8)
-    body.put(label("使用网关扫码。仅可使用一次，请勿分享。", 14, gray))
+    body.put(label("用网关扫码，仅限一次，请勿分享。", 14, gray))
     body.put(
         ImageView(this).apply {
+            contentDescription = "一次性配对二维码"
             setImageBitmap(invite.bitmap)
             adjustViewBounds = true
         },

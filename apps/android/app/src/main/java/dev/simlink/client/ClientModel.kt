@@ -24,7 +24,8 @@ internal data class Screen(
     val pending: Attempt? = null,
     val problem: String = "",
     val syncing: Boolean = false,
-    val writing: Boolean = false
+    val writing: Boolean = false,
+    val initialSync: Boolean = false
 )
 
 internal sealed interface Effect {
@@ -93,7 +94,7 @@ internal class ClientModel(private val app: Application) : AndroidViewModel(app)
                 val account = current.account
                 connection = current
                 main.post {
-                    mutable.value = Screen(Stage.ACTIVE, account.server, account.session, subscription = account.subscription != null, pending = account.pending)
+                    mutable.value = Screen(Stage.ACTIVE, account.server, account.session, subscription = account.subscription != null, pending = account.pending, initialSync = true)
                     renew = false
                     if (polling) refresh()
                 }
@@ -159,6 +160,7 @@ internal class ClientModel(private val app: Application) : AndroidViewModel(app)
                     pending = account.pending,
                     subscription = account.subscription != null,
                     problem = problem,
+                    initialSync = previous.initialSync && !background,
                     syncing = if (background) false else previous.syncing,
                     writing = if (background) previous.writing else false
                 )

@@ -9,7 +9,7 @@ android {
         applicationId = "dev.simlink.client"
         minSdk = 34
         targetSdk = 37
-        versionCode = 3
+        versionCode = 4
         versionName = "0.8.2"
     }
     sourceSets.named("main") {

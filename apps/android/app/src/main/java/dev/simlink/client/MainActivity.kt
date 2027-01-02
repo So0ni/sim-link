@@ -65,8 +65,8 @@ internal class MainActivity : ComponentActivity() {
         model.state.observe(this) { screen ->
             val old = previous
             previous = screen
-            progress.visibility = if (screen.writing || (screen.syncing && screen.data == Snapshot())) View.VISIBLE else View.INVISIBLE
-            if (old?.stage != screen.stage || screen.pending !== old.pending || screen.problem != old.problem ||
+            progress.visibility = if (screen.writing || screen.initialSync) View.VISIBLE else View.INVISIBLE
+            if (old?.stage != screen.stage || screen.initialSync != old.initialSync || screen.pending !== old.pending || screen.problem != old.problem ||
                 old.subscription != screen.subscription || screen.data !== old.data || (screen.stage != Stage.ACTIVE && old.writing != screen.writing)
             ) {
                 drawPage(old?.stage == screen.stage)
@@ -198,8 +198,14 @@ internal class MainActivity : ComponentActivity() {
             return
         }
         password = ""
-        if (state.problem.isNotEmpty()) page.put(label(state.problem + " · 重试", 14, amber, true).pad(18, 10).tap(0xfffff5e4.toInt(), 0) { model.refresh() })
-        if (state.pending != null && nav.detail != Detail.History) page.put(label("提交结果待核对 · 查看原请求", 14, amber, true).pad(18, 10).tap(0xfffff5e4.toInt(), 0) { go(Detail.History) })
+        if (state.problem.isNotEmpty()) page.put(label(state.problem + " · 重试", 14, amber, true).pad(18, 10).tap(attention, 0) { model.refresh() })
+        if (state.pending != null && nav.detail != Detail.History) {
+            val banner = page.put(row().pad(18, 10).tap(attention, 0) { go(Detail.History) })
+            banner.flex(label("发送结果未确认", 14, amber, true))
+            banner.gap(8)
+            banner.put(label("核对原请求", 14, blue, true))
+            banner.put(icon(Glyph.NEXT, blue, 18), dp(18), dp(18))
+        }
         when (val d = nav.detail) {
             is Detail.Chat -> conversation(d.key, old == null || end)
             is Detail.Phone -> callDetail(d.id)
@@ -268,7 +274,7 @@ internal class MainActivity : ComponentActivity() {
 
     private fun bottomBar() {
         page.rule()
-        val bar = page.put(row().pad(10, 6))
+        val bar = page.put(row().pad(6, 6))
         val unread = data.messages.count { !it.reading.isRead }
         for (item in Tab.entries) {
             val selected = nav.tab == item
@@ -279,19 +285,37 @@ internal class MainActivity : ComponentActivity() {
                 Tab.DEVICES -> Glyph.PHONE
                 Tab.SETTINGS -> Glyph.OPTIONS
             }
+            val count = if (item == Tab.INBOX) unread else 0
             val button = bar.flex(
-                col().pad(0, 5).tap(if (selected)light else paper, 22) {
-                    nav.tab = item
-                    drawPage()
+                col().pad(0, 2).tap {
+                    if (selected) {
+                        page.findViewWithTag<ListView>("list")?.setSelection(0)
+                        page.findViewWithTag<ScrollView>("scroll")?.smoothScrollTo(0, 0)
+                    } else {
+                        nav.tab = item
+                        drawPage()
+                    }
                     if (item == Tab.DEVICES) model.refresh()
                 }
             )
             button.gravity = Gravity.CENTER
-            button.isSelected = selected
-            button.put(icon(glyph, shade), dp(24), dp(24))
+            button.asChoice(selected)
+            button.contentDescription = if (count == 0) item.title else "${item.title}，$count 条未读"
+            val pill = button.put(FrameLayout(this), dp(64), wrap)
+            val symbol = icon(glyph, shade, 22)
+            if (selected) symbol.background = shape(light, 16)
+            pill.addView(symbol, FrameLayout.LayoutParams(dp(54), dp(32), Gravity.CENTER))
+            if (count > 0) {
+                val badge = label(if (count > 99) "99+" else count.toString(), 13, paper, true).pad(5, 0)
+                badge.gravity = Gravity.CENTER
+                badge.minWidth = dp(19)
+                badge.minHeight = dp(19)
+                badge.background = shape(blue, 12)
+                badge.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                pill.addView(badge, FrameLayout.LayoutParams(wrap, wrap, Gravity.TOP or Gravity.END))
+            }
             button.gap(3)
-            val count = if (item == Tab.INBOX && unread > 0) " ${if (unread > 99) "99+" else unread}" else ""
-            button.put(label(item.title + count, 12, shade, selected, 1), wrap)
+            button.put(label(item.title, 13, shade, selected), wrap)
         }
     }
 }

@@ -5,9 +5,15 @@ import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.*
+import androidx.core.widget.doAfterTextChanged
 import dev.simlink.client.*
 import dev.simlink.client.data.*
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 private fun MainActivity.submit(sim: Sim?, number: String, text: String) {
     val to = recipient(number)
@@ -15,14 +21,19 @@ private fun MainActivity.submit(sim: Sim?, number: String, text: String) {
         state.writing -> info("正在处理，请稍候")
         state.pending != null -> go(Detail.History)
         sim == null -> info("请选择发送 SIM")
-        !data.canSend(sim) -> info("请确认原卡在用且网关已开启远程发送")
-        to == null -> info("请输入含国家区号的完整号码")
-        text.isBlank() -> info("请输入短信正文")
+        !data.canSend(sim) -> info("当前 SIM 无法发送")
+        to == null -> page.findViewWithTag<EditText>("收件号码")?.apply {
+            requestFocus()
+            error = "请填写含国家区号的号码"
+        }
+        text.isBlank() -> page.findViewWithTag<EditText>(if (nav.detail == Detail.Compose) "短信正文" else "回复短信")?.apply {
+            requestFocus()
+            error = "请填写短信正文"
+        }
         text.length > 1600 -> info("正文最多 1600 字")
         else -> {
             val attempt = Attempt(sim.id, to, text)
-            val gateway = data.devices.find { it.id == sim.line.device }?.name
-            confirm("确认发送短信？", "$gateway · ${data.label(sim)}\n$to\n\n$text\n\n短信可能收费。网关将在一小时内尝试领取任务。", "确认发送") {
+            confirm("确认发送短信？", "${data.senderLabel(sim)}\n$to\n\n$text\n\n短信可能收费，网关 1 小时内未领取将自动取消。", "确认发送") {
                 if (data.sims.any { it.id == sim.id && it.line == sim.line && data.canSend(it) } && state.pending == null) {
                     model.submit(attempt, false)
                 } else {
@@ -86,21 +97,31 @@ private fun MainActivity.commandDetails(command: Command) {
     dialog(builder)
 }
 
-private fun tone(command: Command?): Int = when (command?.state) {
-    "sent" -> blue
+internal fun tone(command: Command?): Int = when (command?.state) {
+    "sent" -> green
     "failed", "rejected" -> red
     "unknown", "partial", "pending", "claimed" -> amber
     else -> gray
 }
 
-private fun MainActivity.bubble(item: Bubble): View {
+private val clock = DateTimeFormatter.ofPattern("HH:mm")
+
+private fun MainActivity.bubble(item: Bubble, previous: Bubble?): View {
     val sent = item.command != null
     val row = col().pad(18, 7)
+    val zone = ZoneId.systemDefault()
+    val at = Instant.ofEpochMilli(item.at).atZone(zone)
+    val date = at.toLocalDate()
+    val before = previous?.let { Instant.ofEpochMilli(it.at).atZone(zone).toLocalDate() }
+    dayHeading(date, before, LocalDate.now(zone))?.let { title ->
+        row.put(label(title, 13, gray, true).pad(0, 10).apply { gravity = Gravity.CENTER })
+    }
     row.gravity = if (sent) Gravity.END else Gravity.START
     val sms = item.sms
     val text = label(item.body.ifEmpty { "空短信" }, 16, ink).pad(15, 12)
+    text.tag = "bubble"
     row.put(text, wrap)
-    text.maxWidth = (resources.displayMetrics.widthPixels * .82f).toInt().coerceAtMost(dp(560))
+    text.maxWidth = ((page.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels) * .82f).toInt().coerceAtMost(dp(560))
     text.tap(if (sent) light else 0xfff1f3f6.toInt(), 19) {
         if (item.command != null) {
             commandDetails(item.command)
@@ -122,8 +143,9 @@ private fun MainActivity.bubble(item: Bubble): View {
         true
     }
     row.gap(5)
-    val meta = if (sent) "${time(item.at)}   ·   ${item.command.status}" else time(item.at)
-    row.put(label(meta, 12, tone(item.command)), wrap)
+    val stamp = clock.format(at)
+    val meta = if (sent) "$stamp · ${item.command.status}" else stamp
+    row.put(label(meta, 13, tone(item.command)).pad(4, 0).apply { gravity = row.gravity }, wrap)
     row.tag = item
     return row
 }
@@ -134,7 +156,8 @@ internal fun MainActivity.inspect(list: ListView) {
     if (!list.isShown || !hasWindowFocus() || state.writing || nav.detail !is Detail.Chat) return
     val rows = (0 until list.childCount).mapNotNull { index ->
         val view = list.getChildAt(index)
-        if (view.top >= list.height || view.bottom <= 0) return@mapNotNull null
+        val body = (view as? ViewGroup)?.findViewWithTag<TextView>("bubble") ?: return@mapNotNull null
+        if (view.top + body.top >= list.height || view.top + body.bottom <= 0) return@mapNotNull null
         val row = (view.tag as? Bubble)?.sms?.reading ?: return@mapNotNull null
         row.takeIf { nav.seen.add(it.sequence) && !it.isRead }
     }
@@ -152,7 +175,9 @@ internal fun MainActivity.conversation(key: ThreadKey, atEnd: Boolean) {
     }
     val list = page.flex(list(true))
     list.isStackFromBottom = true
-    list.adapter = Rows(thread.timeline, ::bubble)
+    list.adapter = Rows(thread.timeline.indices.toList()) { index ->
+        bubble(thread.timeline[index], thread.timeline.getOrNull(index - 1))
+    }
     val jump = nav.jumpTo
     nav.jumpTo = null
     if (jump != null) {
@@ -170,7 +195,8 @@ internal fun MainActivity.conversation(key: ThreadKey, atEnd: Boolean) {
     page.rule()
     val sim = data.sim(key.line)
     val reason = when {
-        state.pending != null -> "请先核对上一条发送请求"
+        state.pending != null -> return
+        !data.sendAvailable -> "服务器暂不支持发送短信"
         recipient(key.party) == null -> "此号码不支持短信回复"
         sim == null -> "不能确认原 SIM，回复已停用"
         !sim.active -> "原 SIM 不在用，无法回复"
@@ -183,7 +209,7 @@ internal fun MainActivity.conversation(key: ThreadKey, atEnd: Boolean) {
     }
     val bar = page.put(row().pad(16, 10))
     val field = bar.flex(
-        field("回复短信", "输入回复内容", nav.replies[key].orEmpty()) { nav.replies[key] = it }.apply {
+        field("回复短信", "回复", nav.replies[key].orEmpty()) { nav.replies[key] = it }.apply {
             setSingleLine(false)
             minLines = 1
             maxLines = 5
@@ -191,7 +217,13 @@ internal fun MainActivity.conversation(key: ThreadKey, atEnd: Boolean) {
         }
     )
     bar.gap(10)
-    bar.button("使用原 SIM 发送", Glyph.SEND, true) { submit(sim, key.party, field.text.toString()) }
+    val send = bar.button("使用原 SIM 发送", Glyph.SEND, true) { submit(sim, key.party, field.text.toString()) }
+    fun updateSend() {
+        send.isEnabled = field.text.isNotBlank()
+        send.alpha = if (send.isEnabled) 1f else 0.45f
+    }
+    field.doAfterTextChanged { updateSend() }
+    updateSend()
     if (nav.focusReply) {
         nav.focusReply = false
         keyboard(field)
@@ -203,17 +235,20 @@ internal fun MainActivity.compose() {
     val body = content()
     val choices = data.sims.filter { it.active }
     val selected = choices.find { it.id == nav.simId }
+    val unavailable = when {
+        !data.sendAvailable -> "服务器暂不支持发送短信"
+        state.initialSync -> "正在同步 SIM…"
+        choices.isEmpty() -> "暂无在用 SIM"
+        selected == null && nav.simId != null -> "原卡已停用，请重新选择"
+        selected != null && !data.canSend(selected) -> "请在网关开启远程发送"
+        else -> null
+    }
     body.put(label("发送 SIM", 14, gray, true))
     body.gap(8)
     val choice = body.put(
         row().pad(14, 13).tap(mist, 16) {
-            if (choices.isEmpty()) {
-                info("暂无在用 SIM")
-                return@tap
-            }
             val titles = choices.map { sim ->
-                val gateway = data.devices.find { it.id == sim.line.device }?.name.orEmpty()
-                "${data.label(sim)} · $gateway · 卡槽 ${sim.slot}" + if (data.canSend(sim)) "" else "（未开启发送）"
+                data.senderLabel(sim) + if (data.canSend(sim)) "" else "（未开启发送）"
             }
             dialog(
                 AlertDialog.Builder(this).setTitle("选择发送 SIM").setSingleChoiceItems(titles.toTypedArray(), choices.indexOf(selected)) { dialog, i ->
@@ -226,21 +261,24 @@ internal fun MainActivity.compose() {
     )
     choice.put(icon(Glyph.SIM), dp(24), dp(24))
     choice.gap(10)
-    choice.flex(label(selected?.let { data.label(it) } ?: if (choices.isEmpty()) "暂无在用 SIM" else "请先选择一张卡", 16, if (selected != null)ink else gray))
-    choice.put(icon(Glyph.NEXT, gray), dp(22), dp(22))
-    if (selected != null && !data.canSend(selected)) body.put(label("请在网关开启此卡的远程发送", 14, amber).pad(0, 6))
+    choice.isEnabled = choices.isNotEmpty()
+    choice.flex(label(selected?.let { data.label(it) } ?: "选择 SIM", 16, if (selected != null) ink else gray))
+    if (choice.isEnabled) choice.put(icon(Glyph.NEXT, gray), dp(22), dp(22))
+    if (unavailable != null) body.put(label(unavailable, 14, amber).pad(0, 6))
     body.gap(22)
     body.put(label("收件号码", 14, gray, true))
     body.gap(8)
     body.put(field("收件号码", "+1 202 555 0100", nav.to, InputType.TYPE_CLASS_PHONE) { nav.to = it })
     body.gap(22)
-    body.put(label("短信正文", 14, gray, true))
+    val heading = body.put(row())
+    heading.flex(label("短信正文", 14, gray, true))
+    fun lengthLabel(text: String) = "${text.length} / 1600"
+    val count = heading.put(label(lengthLabel(nav.body), 13, gray))
     body.gap(8)
-    val count = label("${nav.body.length} / 1600", 13, gray).apply { gravity = Gravity.END }
     body.put(
-        field("短信正文", "输入短信内容", nav.body) {
+        field("短信正文", "", nav.body) {
             nav.body = it
-            count.text = "${it.length} / 1600"
+            count.text = lengthLabel(it)
         }.apply {
             setSingleLine(false)
             minLines = 6
@@ -249,19 +287,24 @@ internal fun MainActivity.compose() {
             filters = arrayOf(InputFilter.LengthFilter(1600))
         }
     )
-    body.gap(8)
-    body.put(count)
-    body.gap(16)
-    body.put(action("确认号码和内容", true) { submit(selected, nav.to, nav.body) })
-    body.gap(14)
-    body.put(label("由选定的网关 SIM 发送，可能产生短信费用。网关一小时内未领取将自动取消。", 14, gray))
+    body.gap(24)
+    val review = body.put(
+        action("预览短信", true) {
+            if (selected == null) choice.performClick() else submit(selected, nav.to, nav.body)
+        }
+    )
+    if (unavailable != null || state.pending != null) {
+        review.isEnabled = false
+        review.setTextColor(gray)
+        review.background = shape(mist, 16)
+    }
 }
 
 internal fun MainActivity.history() {
     header("发件记录", true, "最近 200 条").button("刷新状态", Glyph.REFRESH) { model.refresh() }
     val pending = state.pending
     if (pending != null) {
-        val box = page.put(col().pad(18, 10))
+        val box = page.put(col().pad(18, 14).apply { background = shape(attention) })
         box.put(label("发送结果未确认", 16, amber, true))
         box.gap(6)
         box.put(label("${pending.to}   ·   ${data.sims.find { it.id == pending.simId }?.title ?: "原 SIM"}", 14))
@@ -277,7 +320,7 @@ internal fun MainActivity.history() {
         )
     }
     if (data.commands.isEmpty()) {
-        page.flex(empty("暂无发件", "提交短信后，可在这里查看网关处理结果", Glyph.OUTBOX))
+        if (pending == null) page.flex(empty("暂无发件", icon = Glyph.OUTBOX))
         return
     }
     page.flex(
@@ -290,7 +333,15 @@ internal fun MainActivity.history() {
                 card.gap(8)
                 card.put(label(cmd.body, 15, gray, false, 2))
                 card.gap(7)
-                card.put(label(data.label(cmd.key.line) + "   ·   " + cmd.status, 13, tone(cmd)))
+                val meta = card.put(row())
+                meta.flex(label(data.label(cmd.key.line), 13, gray, false, 2))
+                meta.gap(8)
+                meta.put(
+                    label(cmd.status, 14, tone(cmd), true).apply {
+                        maxWidth = resources.displayMetrics.widthPixels * 3 / 5
+                        gravity = Gravity.END
+                    }
+                )
                 card
             }
         }
