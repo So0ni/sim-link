@@ -18,11 +18,18 @@ export function useVisibleReading(
   useEffect(() => {
     const element = root.current;
     if (!element || !selected) return;
+    // Index the mounted messages once per timeline change, including long imported histories.
+    const nodes = new Map(
+      Array.from(
+        element.querySelectorAll<HTMLElement>("[data-sequence]"),
+        (node) => [Number(node.dataset.sequence), node] as const,
+      ),
+    );
     const inspect = () => {
       if (document.visibilityState !== "visible" || busy) return;
       const bounds = element.getBoundingClientRect();
       const visible = messages.filter((m) => {
-        const node = element.querySelector(`[data-sequence="${m.sequence}"]`);
+        const node = nodes.get(m.sequence);
         if (!node) return false;
         const rect = node.getBoundingClientRect();
         return (
@@ -35,7 +42,7 @@ export function useVisibleReading(
       if (unread.length) void mark(unread, true);
     };
     const observer = new IntersectionObserver(inspect, { root: element });
-    element.querySelectorAll("[data-sequence]").forEach((node) => observer.observe(node));
+    nodes.forEach((node) => observer.observe(node));
     document.addEventListener("visibilitychange", inspect);
     const frame = requestAnimationFrame(inspect);
     return () => {

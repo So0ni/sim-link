@@ -143,7 +143,7 @@ export function EmptyDetail({
 }: {
   icon: ReactNode;
   title: string;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <div className="empty detail-empty">
@@ -151,7 +151,7 @@ export function EmptyDetail({
         {icon}
       </div>
       <h2>{title}</h2>
-      <p>{children}</p>
+      {children && <p>{children}</p>}
     </div>
   );
 }

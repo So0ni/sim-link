@@ -3,7 +3,7 @@ import { CallsPage } from "../features/calls/CallsPage.tsx";
 import { useBadge } from "../pwa/useBadge.ts";
 import { SessionSettings } from "../features/auth/SessionSettings.tsx";
 import { PushSettings } from "../features/push/PushSettings.tsx";
-import { Brand, PageBrand } from "../shared/ui/PageBrand.tsx";
+import { Brand, PageHeader } from "../shared/ui/PageBrand.tsx";
 import { VIEW_CACHE_KEY } from "../shared/api/viewCache.ts";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ShieldCheck, Phone, EnvelopeSimple, HardDrives, GearSix } from "@phosphor-icons/react";
@@ -87,7 +87,7 @@ export function App() {
           {state.status === "unavailable" && (
             <>
               <h1>暂时无法连接服务器</h1>
-              <p role="status">登录凭证已保留。连接恢复后即可继续。</p>
+              <p role="status">已保留登录凭证，联网后可重试。</p>
             </>
           )}
           {state.status === "restoring" && (
@@ -156,47 +156,45 @@ export function App() {
       {page === "devices" && <DevicesPage api={auth.api} />}
       {page === "settings" && (
         <main className="main live-page settings-page">
-          <PageBrand />
-          <div className="title-row">
-            <h1>设置</h1>
-          </div>
+          <PageHeader title="设置" />
           <div className="settings-grid">
-            <PushSettings api={auth.api} />
-            <PwaSettings />
-            <SessionSettings api={auth.api} />
-            <section className="live-card">
-              <h2>
-                <ShieldCheck size={22} aria-hidden />
-                登录与数据
-              </h2>
-              <p>此设备默认保持登录，可主动退出。</p>
-              <p className="field-help">
-                近期短信、设备和发件记录会缓存在此浏览器，退出登录后清除。远程发送需在手机主动启用。
-              </p>
-              <button
-                className="secondary logout-button"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  setError("");
-                  try {
-                    await auth.logout();
-                    go("/inbox");
-                  } catch (err) {
-                    setError(errorText(err));
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                退出登录
-              </button>
-              {error && (
-                <p role="alert" className="error">
-                  {error}
-                </p>
-              )}
-            </section>
+            <div className="settings-column">
+              <PushSettings api={auth.api} />
+              <PwaSettings />
+            </div>
+            <div className="settings-column">
+              <SessionSettings api={auth.api} />
+              <section className="live-card account-controls">
+                <h2>
+                  <ShieldCheck size={22} aria-hidden />
+                  登录与数据
+                </h2>
+                <p className="field-help">退出将清除此浏览器缓存的短信、设备和发件记录。</p>
+                <button
+                  className="secondary logout-button"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError("");
+                    try {
+                      await auth.logout();
+                      go("/inbox");
+                    } catch (err) {
+                      setError(errorText(err));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  退出登录
+                </button>
+                {error && (
+                  <p role="alert" className="error">
+                    {error}
+                  </p>
+                )}
+              </section>
+            </div>
           </div>
         </main>
       )}

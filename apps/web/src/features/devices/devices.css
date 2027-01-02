@@ -6,7 +6,7 @@
   max-width: 760px;
 }
 .paired-devices {
-  margin-top: 24px;
+  margin-top: 12px;
   display: grid;
   gap: 16px;
 }
@@ -65,8 +65,8 @@
   color: var(--successText);
 }
 .device-sims {
-  margin-top: 16px;
-  padding-top: 12px;
+  margin-top: 12px;
+  padding-top: 10px;
   border-top: 1px solid var(--borderSubtle);
 }
 .device-sims-label {
@@ -208,4 +208,43 @@
   .sim-summary {
     gap: 8px;
   }
+}
+.paired-heading h2 {
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--textSecondary);
+}
+.paired-heading .refresh-time {
+  font-variant-numeric: tabular-nums;
+}
+.live-shell .device-sync-status {
+  margin-top: 8px;
+  padding-top: 4px;
+}
+.live-shell .device-sync-status summary,
+.live-shell .device-management > summary,
+.live-shell .historical-sims > summary {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--textPrimary);
+}
+.live-shell .device-sync-status summary span {
+  margin-left: 0;
+}
+.live-shell .device-add {
+  padding-block: 10px;
+  margin-top: 16px;
+}
+.live-shell .device-add[open] {
+  padding-bottom: 18px;
+}
+.live-shell .device-add .manual-pairing {
+  border-block: 1px solid var(--borderSubtle);
+  padding-block: 4px;
+}
+.live-shell .device-add .manual-pairing .live-form {
+  margin: 8px 0 12px;
+}
+.pairing-expiry {
+  text-align: center;
 }

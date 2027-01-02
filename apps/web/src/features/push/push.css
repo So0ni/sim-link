@@ -8,7 +8,7 @@
 }
 .push-preview {
   display: block;
-  margin-top: 20px;
+  margin-top: 4px;
 }
 .push-preview select {
   display: block;
@@ -26,4 +26,16 @@
 .push-preview .field-help {
   display: block;
   margin-top: 8px;
+}
+.push-actions button {
+  flex: 1 0 auto;
+  font-size: 14px;
+  padding-inline: 12px;
+}
+.push-settings ol {
+  margin: 12px 0;
+  padding-left: 1.25em;
+}
+.push-settings li + li {
+  margin-top: 12px;
 }

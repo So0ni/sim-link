@@ -4,11 +4,14 @@
 .call-row {
   display: flex;
   gap: 12px;
-  padding: 16px 20px;
+  padding: 14px 20px;
+  align-items: center;
   border-bottom: 1px solid var(--borderSubtle);
 }
-.call-row:hover {
-  background: var(--surfaceSubtle);
+@media (hover: hover) {
+  .call-row:hover {
+    background: var(--surfaceSubtle);
+  }
 }
 .call-row[aria-current] {
   background: var(--surfaceSelected);
@@ -36,7 +39,7 @@
   color: var(--textSecondary);
   background: var(--surfaceSubtle);
 }
-.call-row .missed {
+.calls-page .missed {
   color: var(--dangerText);
 }
 .more-calls {
@@ -117,4 +120,16 @@
   .call-record dl {
     padding: 16px;
   }
+}
+.call-meta > :first-child {
+  flex: none;
+}
+.call-meta .sim-tag {
+  margin-left: auto;
+}
+.call-actions .primary {
+  min-height: 48px;
+}
+.call-record .call-actions .copy-feedback:empty {
+  display: none;
 }

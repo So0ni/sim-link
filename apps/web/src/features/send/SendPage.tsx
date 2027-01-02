@@ -1,6 +1,6 @@
 import { SimSelector } from "./SimSelector.tsx";
 import { BackLink } from "../../shared/ui/BackLink.tsx";
-import { SmsPageHeader } from "../../shared/ui/SmsPageHeader.tsx";
+import { PageHeader } from "../../shared/ui/PageBrand.tsx";
 import { useLayoutEffect, useRef } from "react";
 import type { ApiClient } from "../../shared/api/client.ts";
 import { simTitle } from "../sims/api.ts";
@@ -65,11 +65,9 @@ export function SendPage({
     <main className="main live-page send-page" hidden={!visible}>
       <div className="send-content">
         <div>
-          <SmsPageHeader action={<BackLink href="#/inbox">返回短信</BackLink>} />
+          <PageHeader title="新建短信" action={<BackLink href="#/inbox">返回短信</BackLink>} />
         </div>
-        <section className="live-card">
-          <h2>新建短信</h2>
-          <p className="field-help">实体 SIM 发件可能收费，手机可能要求确认。</p>
+        <section className="live-card compose-fields" aria-label="新建短信">
           <SimSelector
             outgoing={outgoing}
             simId={simId}
@@ -89,28 +87,35 @@ export function SendPage({
             />
           </label>
           <label>
-            短信正文
+            <span className="compose-label">
+              短信正文{" "}
+              <span className="field-help" aria-hidden="true">
+                {body.length} / 1600
+              </span>
+            </span>
             <textarea
               ref={messageField}
               placeholder="输入短信内容"
               value={body}
               maxLength={1600}
               rows={4}
+              aria-label="短信正文"
+              aria-describedby="send-cost"
               disabled={busy || !!attempt}
               onChange={(e) => submission.edit(e.target.value)}
             />
           </label>
-          <p className="field-help">{body.length}/1600 字符 · 实际分段由手机确定</p>
-          {enabled && !recent && (
-            <p className="field-help">手机近期未检查发件，提交后将排队等待。</p>
-          )}
+          <p id="send-cost" className="field-help">
+            短信可能分段收费。{enabled && "网关可能要求确认。"}
+          </p>
+          {enabled && !recent && <p className="field-help">网关近期未检查发件，提交后将排队。</p>}
           {loadError && (
             <p role="alert" className="error">
               {loadError} 已有记录保留。
             </p>
           )}
           <div className="send-actions">
-            <p className="field-help send-queue-help">1 小时内手机未领取，任务将自动取消。</p>
+            {enabled && <p className="field-help send-queue-help">网关 1 小时未领取会自动取消。</p>}
             <button
               className="primary send-submit"
               type="button"
@@ -120,10 +125,10 @@ export function SendPage({
               {busy
                 ? "正在处理…"
                 : attempt
-                  ? "核对原请求并继续提交"
+                  ? "核对并继续原请求"
                   : selected
                     ? `使用 ${simTitle(selected)} 发送`
-                    : "请先选择发送 SIM"}
+                    : "发送短信"}
             </button>
           </div>
           {error && (

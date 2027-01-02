@@ -20,17 +20,21 @@ export function conversationTime(at: number, now: number, detail = false): strin
     return detail ? `${relative} · ${clock}` : relative;
   }
   if (age < 24 * 3600000) {
-    const sameDay =
-      date.getFullYear() === current.getFullYear() &&
-      date.getMonth() === current.getMonth() &&
-      date.getDate() === current.getDate();
-    const yesterday = new Date(current);
-    yesterday.setDate(current.getDate() - 1);
-    const previousDay =
-      date.getFullYear() === yesterday.getFullYear() &&
-      date.getMonth() === yesterday.getMonth() &&
-      date.getDate() === yesterday.getDate();
-    return `${sameDay ? "" : previousDay ? "昨天 " : `${dated} `}${clock}`;
+    const label = messageDay(at, now);
+    return label === "今天" ? clock : `${label} ${clock}`;
   }
   return detail ? `${dated} ${clock}` : dated;
+}
+
+// Use local calendar days so messages near midnight group correctly across DST changes.
+export function messageDay(at: number, now: number) {
+  const date = new Date(at);
+  if (!Number.isFinite(date.getTime())) return "日期未知";
+  const current = new Date(now);
+  if (date.toDateString() === current.toDateString()) return "今天";
+  const yesterday = new Date(current);
+  yesterday.setDate(current.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return "昨天";
+  const prefix = date.getFullYear() === current.getFullYear() ? "" : date.getFullYear() + "年";
+  return prefix + (date.getMonth() + 1) + "月" + date.getDate() + "日";
 }

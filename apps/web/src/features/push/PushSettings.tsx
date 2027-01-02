@@ -113,13 +113,14 @@ export function PushSettings({ api }: { api: ApiClient }) {
         method: "POST",
         body: { endpoint: json.endpoint, keys: json.keys },
       });
-      setNotice("新短信通知已开启。");
     });
-  const delivery = config?.subscriptions.find((s) => s.id === binding)?.lastDelivery;
+  const subscription = config?.subscriptions.find((s) => s.id === binding);
+  const delivery = subscription?.lastDelivery;
+  const enabled = !!binding && permission === "granted";
   const labels: Record<string, string> = {
-    pending: "等待投递，失败时自动重试",
+    pending: "等待投递",
     accepted: "推送服务已接收",
-    failed: "投递失败，可发送测试通知重试",
+    failed: "投递失败",
     expired: "已过期，未继续投递",
   };
   return (
@@ -131,24 +132,37 @@ export function PushSettings({ api }: { api: ApiClient }) {
         </h2>
         <RefreshButton label="刷新通知状态" onRefresh={refresh} />
       </div>
-      <p>
-        {binding && permission === "granted"
-          ? "已开启新短信提醒"
-          : !config
-            ? "正在读取通知状态…"
-            : "新短信提醒未开启"}
-      </p>
-      <p className="field-help">通知标题显示发件人，正文预览默认关闭。关闭通知仍可正常查看短信。</p>
-      {!supported && (
-        <p>当前浏览器不支持推送。iPhone 请在 Safari 将本站添加到主屏幕，再从主屏幕打开。</p>
-      )}
-      {permission === "denied" && (
-        <p>通知权限已被关闭，请在系统或浏览器设置中允许通知，再回到此页面。</p>
-      )}
-      {pwaState.update && <p>请先在「安装与更新」中完成更新，再开启通知。</p>}
-      {supported && permission !== "denied" && !registration && config && !pwaState.update && (
-        <p>应用尚未准备好，请完成应用更新或刷新页面后重试。</p>
-      )}
+      <div className="setting-state">
+        <span>短信与未接来电</span>
+        <span className={enabled ? "state-on" : "muted"} role="status">
+          {!supported
+            ? "不支持"
+            : permission === "denied"
+              ? "权限已关闭"
+              : enabled
+                ? "已开启"
+                : !config
+                  ? error
+                    ? "暂不可用"
+                    : "正在读取…"
+                  : "未开启"}
+        </span>
+      </div>
+      {!supported ? (
+        !window.isSecureContext ? (
+          <p className="field-help">请使用 HTTPS 连接服务器。</p>
+        ) : /iPhone|iPad|iPod/.test(navigator.userAgent) ? (
+          <p className="field-help">请用 Safari 添加到主屏幕，再从主屏幕打开。</p>
+        ) : null
+      ) : permission === "denied" ? (
+        <p className="field-help">请在系统或浏览器设置中允许通知。</p>
+      ) : pwaState.update ? (
+        <p className="field-help">请先在「安装与更新」中更新应用。</p>
+      ) : !registration && config ? (
+        <p className="field-help">通知服务未就绪，请刷新页面。</p>
+      ) : !enabled && config ? (
+        <p className="field-help">通知会显示发件人或来电号码，短信正文默认隐藏。</p>
+      ) : null}
       <div className="push-actions" aria-busy={busy}>
         {supported && permission !== "denied" && (!binding || permission !== "granted") && (
           <button
@@ -172,7 +186,7 @@ export function PushSettings({ api }: { api: ApiClient }) {
                   })
                 }
               >
-                发送测试通知
+                测试通知
               </button>
             )}
             <button
@@ -182,7 +196,6 @@ export function PushSettings({ api }: { api: ApiClient }) {
                 void run(async () => {
                   await api.request(`/push/subscriptions/${binding}`, { method: "DELETE" });
                   setBinding(null);
-                  setNotice("通知已关闭。");
                 })
               }
             >
@@ -196,12 +209,8 @@ export function PushSettings({ api }: { api: ApiClient }) {
           短信正文预览
           <select
             aria-label="短信正文预览"
-            disabled={
-              busy ||
-              pwaState.update ||
-              config?.subscriptions.find((s) => s.id === binding)?.previewLength === undefined
-            }
-            value={config?.subscriptions.find((s) => s.id === binding)?.previewLength ?? 0}
+            disabled={busy || pwaState.update || subscription?.previewLength === undefined}
+            value={subscription?.previewLength ?? 0}
             onChange={(event) => {
               const previewLength = Number(event.target.value);
               void run(async () => {
@@ -220,51 +229,46 @@ export function PushSettings({ api }: { api: ApiClient }) {
             <option value={100}>前 100 个字符</option>
             <option value={200}>前 200 个字符</option>
           </select>
-          <span className="field-help">仅用于此设备的新通知，预览可能显示在锁屏上。</span>
+          <span className="field-help">预览可能显示在锁屏上。</span>
         </label>
       )}
       {delivery && (
         <p className="field-help">
           最近投递：{labels[delivery.state] ?? delivery.state}
           {delivery.attemptedAt ? ` · ${new Date(delivery.attemptedAt).toLocaleString()}` : ""}
-          。推送服务接收不代表此设备已显示。
         </p>
       )}
-      {config?.subscriptions.find((s) => s.id === binding)?.deliveries?.length ? (
+      {subscription?.deliveries?.length ? (
         <details>
-          <summary>最近通知的投递记录</summary>
-          <p className="field-help">
-            服务端受理与设备回报使用各自时钟。显示调用完成不代表用户看到；没有回报也可能是设备断网。
-          </p>
+          <summary>通知投递记录</summary>
+          <p className="field-help">服务端与设备时钟可能不同。推送受理后，设备仍可能未显示通知。</p>
           <ol>
-            {config.subscriptions
-              .find((s) => s.id === binding)!
-              .deliveries!.map((item) => (
-                <li key={item.id}>
-                  <p>
-                    {new Date(item.createdAt).toLocaleString()} · {labels[item.state] ?? item.state}{" "}
-                    · 尝试 {item.attempts} 次
-                  </p>
-                  <p className="field-help">
-                    推送受理：
-                    {item.acceptedAt ? new Date(item.acceptedAt).toLocaleTimeString() : "尚无确认"}
-                    ；设备收到：
-                    {item.workerReceivedAt
-                      ? new Date(item.workerReceivedAt).toLocaleTimeString()
-                      : "尚无回报"}
-                    ；显示调用完成：
-                    {item.notificationShownAt
-                      ? new Date(item.notificationShownAt).toLocaleTimeString()
-                      : "尚无回报"}
-                  </p>
-                </li>
-              ))}
+            {subscription.deliveries.map((item) => (
+              <li key={item.id}>
+                <p>
+                  {new Date(item.createdAt).toLocaleString()} · {labels[item.state] ?? item.state} ·
+                  尝试 {item.attempts} 次
+                </p>
+                <p className="field-help">
+                  推送受理：
+                  {item.acceptedAt ? new Date(item.acceptedAt).toLocaleTimeString() : "尚无确认"}
+                  ；设备收到：
+                  {item.workerReceivedAt
+                    ? new Date(item.workerReceivedAt).toLocaleTimeString()
+                    : "尚无回报"}
+                  ；显示调用完成：
+                  {item.notificationShownAt
+                    ? new Date(item.notificationShownAt).toLocaleTimeString()
+                    : "尚无回报"}
+                </p>
+              </li>
+            ))}
           </ol>
         </details>
       ) : null}
       <details>
         <summary>主屏幕角标</summary>
-        <p className="field-help">支持角标的设备会显示全部未读短信数，可在系统通知设置中关闭。</p>
+        <p className="field-help">角标显示全部未读短信数，可在系统通知设置中关闭。</p>
       </details>
       {notice && <p role="status">{notice}</p>}
       {error && (

@@ -4,7 +4,7 @@
   margin: 0;
 }
 .session-list > li {
-  padding: 16px 0;
+  padding: 10px 0 12px;
   border-bottom: 1px solid var(--borderSubtle);
 }
 .session-list > li:last-child {
@@ -30,7 +30,7 @@
   font-size: 13px;
 }
 .session-list dl {
-  margin: 8px 0 0;
+  margin: 2px 0 0;
   font-size: 13px;
   color: var(--textSecondary);
 }
@@ -82,4 +82,21 @@
 }
 .session-settings {
   gap: 12px;
+}
+.session-list .revoke-session {
+  color: var(--dangerText);
+  font-size: 14px;
+}
+.session-list > li:first-child {
+  padding-top: 0;
+}
+.session-list > li:last-child {
+  padding-bottom: 0;
+}
+.session-dialog p {
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.session-dialog-actions {
+  margin-top: 20px;
 }

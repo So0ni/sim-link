@@ -4,7 +4,7 @@ import { BackLink } from "../../shared/ui/BackLink.tsx";
 import { ConversationTime } from "../../shared/ui/ConversationTime.tsx";
 import { CopyButton, EmptyDetail, SearchField, SimFilter } from "../../shared/ui/ListTools.tsx";
 import { localSearch } from "../../shared/ui/search.ts";
-import { PageBrand } from "../../shared/ui/PageBrand.tsx";
+import { PageHeader } from "../../shared/ui/PageBrand.tsx";
 import type { ApiClient } from "../../shared/api/client.ts";
 import { simFilters } from "../sims/filters.ts";
 import { CallOutcomeIcon } from "./CallOutcomeIcon.tsx";
@@ -56,11 +56,7 @@ export function CallsPage({ api, path }: { api: ApiClient; path: string }) {
     <main className={`main inbox-layout calls-page ${selectedId ? "has-detail" : ""}`}>
       <section ref={list} className="inbox-list" aria-label="来电记录">
         <div className="list-top">
-          <PageBrand />
-          <div className="title-row">
-            <h1>来电</h1>
-            <span className="muted">电话结束后同步</span>
-          </div>
+          <PageHeader title="来电" />
           <SearchField label="搜索来电号码" value={query} onChange={setQuery} />
           <SimFilter
             tabs={filters.tabs}
@@ -80,7 +76,7 @@ export function CallsPage({ api, path }: { api: ApiClient; path: string }) {
                 未接 {missed.length}
               </button>
             </div>
-            <span className="muted">已加载 {shown.length} 条</span>
+            <span className="muted">{shown.length} 条记录</span>
           </div>
           {error && (
             <p role="alert" className="live-error">
@@ -100,11 +96,8 @@ export function CallsPage({ api, path }: { api: ApiClient; path: string }) {
               <h2>
                 {query.trim() ? "没有匹配的来电" : missedOnly ? "没有未接来电" : "暂无来电记录"}
               </h2>
-              <p>
-                {filtered
-                  ? "仅筛选已加载的记录。"
-                  : "在 Android 设置中启用「来电同步」后，新来电会显示在这里。"}
-              </p>
+              {!filtered && <p>在网关开启「来电同步」后查看新来电。</p>}
+              {filtered && before && <p>仅搜索已加载的记录</p>}
               {filtered && (
                 <button
                   className="text-button"
@@ -114,7 +107,7 @@ export function CallsPage({ api, path }: { api: ApiClient; path: string }) {
                     setFilter("all");
                   }}
                 >
-                  查看全部
+                  清除筛选
                 </button>
               )}
             </div>
@@ -132,10 +125,12 @@ export function CallsPage({ api, path }: { api: ApiClient; path: string }) {
                   <strong>{c.number ?? "号码未提供"}</strong>
                   <ConversationTime at={c.startedAt} now={Date.now()} />
                 </div>
-                <p className={c.outcome === "missed" ? "missed" : undefined}>
-                  {outcomeLabel[c.outcome]}
-                </p>
-                <span className="sim-tag">{simLabel(c)}</span>
+                <div className="call-meta">
+                  <span className={c.outcome === "missed" ? "missed" : undefined}>
+                    {outcomeLabel[c.outcome]}
+                  </span>
+                  <span className="sim-tag">{simLabel(c)}</span>
+                </div>
               </div>
             </a>
           ))}
@@ -161,7 +156,9 @@ export function CallsPage({ api, path }: { api: ApiClient; path: string }) {
           <article className="call-record" key={selected.sequence}>
             <CallOutcomeIcon outcome={selected.outcome} />
             <h2>{selected.number ?? "号码未提供"}</h2>
-            <p className="muted">{outcomeLabel[selected.outcome]}</p>
+            <p className={selected.outcome === "missed" ? "missed" : "muted"}>
+              {outcomeLabel[selected.outcome]}
+            </p>
             <dl>
               <dt>来电时间</dt>
               <dd>{new Date(selected.startedAt).toLocaleString()}</dd>
@@ -189,15 +186,12 @@ export function CallsPage({ api, path }: { api: ApiClient; path: string }) {
                 )}
               </div>
             )}
-            {phone && <p className="field-help">将打开当前设备的拨号应用，查看记录不会回拨。</p>}
           </article>
         ) : (
           <EmptyDetail
             icon={<Phone size={52} weight="duotone" />}
             title={selectedId ? (error ? "暂时无法读取来电" : "正在读取记录…") : "选择一条来电"}
-          >
-            {selectedId ? "可返回列表查看其他记录。" : "查看来电时间、接收 SIM 和通话结果。"}
-          </EmptyDetail>
+          />
         )}
       </section>
     </main>

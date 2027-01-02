@@ -2,7 +2,7 @@ import { listCallStatus, type CallStatus } from "../calls/api.ts";
 import { ApiError } from "../../shared/api/client.ts";
 import { DeviceCard } from "./DeviceCard.tsx";
 import { RefreshButton } from "../../shared/ui/RefreshButton.tsx";
-import { PageBrand } from "../../shared/ui/PageBrand.tsx";
+import { PageHeader } from "../../shared/ui/PageBrand.tsx";
 import { listSims, type Sim } from "../sims/api.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
@@ -148,18 +148,15 @@ export function DevicesPage({ api }: { api: ApiClient }) {
   }
   return (
     <main className="main live-page devices-page">
-      <PageBrand />
-      <div className="title-row">
-        <h1>设备</h1>
-        <RefreshButton label="刷新设备" onRefresh={refresh} />
-      </div>
-      <p className="field-help refresh-time">
-        {updatedAt ? `刷新于 ${new Date(updatedAt).toLocaleTimeString()}` : "尚未刷新"}
-      </p>
+      <PageHeader title="设备" action={<RefreshButton label="刷新设备" onRefresh={refresh} />} />
       <section className="paired-devices" aria-label="已配对设备">
         <div className="paired-heading">
-          <h2>已配对设备</h2>
-          <span>{devices.length} 台</span>
+          <h2>已配对 · {devices.length} 台</h2>
+          {updatedAt && (
+            <span className="refresh-time">
+              {new Date(updatedAt).toLocaleTimeString("zh-CN", { hourCycle: "h23" })} 更新
+            </span>
+          )}
         </div>
         {loading && !updatedAt ? (
           <p className="field-help">正在加载…</p>
@@ -167,8 +164,8 @@ export function DevicesPage({ api }: { api: ApiClient }) {
           !devices.length &&
           !error && (
             <div className="device-start">
-              <h3>连接第一部 Android 手机</h3>
-              <p>生成配对二维码，再用手机上的 SIMLink 扫码。配对后可在这里查看 SIM 和同步状态。</p>
+              <h3>连接 Android 网关</h3>
+              <p>在留守手机上打开 SIMLink Gateway 扫码。</p>
               <button
                 className="primary"
                 onClick={() => {
@@ -225,10 +222,11 @@ export function DevicesPage({ api }: { api: ApiClient }) {
           if (!e.currentTarget.open) setPairing(null);
         }}
       >
-        <summary>添加设备</summary>
-        <p>
-          使用 Android 的「服务器与同步 → 扫码配对」扫描二维码。凭证有效期五分钟，
-          使用一次后失效；确认服务器后，仅上传后续新短信。
+        <summary>{pairing && pairingTarget ? "恢复绑定" : "添加设备"}</summary>
+        <p className="field-help">
+          {pairing
+            ? "用网关扫描二维码，并核对服务器地址。"
+            : "用网关「服务器与同步」扫码配对，二维码 5 分钟内有效。"}
         </p>
         {!pairing && (
           <button
@@ -256,16 +254,28 @@ export function DevicesPage({ api }: { api: ApiClient }) {
             <div className="pairing-qr" role="img" aria-label="一次性设备配对二维码">
               <QRCodeSVG value={pairingPayload(pairing)} size={256} level="M" marginSize={4} />
             </div>
-            <p className="field-help">
-              二维码包含服务器地址和一次性凭证，请勿分享。也可手动输入以下信息。
+            <p className="field-help pairing-expiry">
+              {new Date(pairing.expiresAt).toLocaleTimeString()} 失效 · 仅限一次，请勿分享
             </p>
-            <label htmlFor="pair-server">服务器地址</label>
-            <input id="pair-server" readOnly value={pairing.server} />
-            <label htmlFor="pair-token">一次性配对凭证</label>
-            <textarea id="pair-token" readOnly value={pairing.pairingToken} />
-            <p className="field-help">
-              有效至 {new Date(pairing.expiresAt).toLocaleTimeString()} · 使用后立即失效
-            </p>
+            <details className="manual-pairing">
+              <summary>手动输入配对码</summary>
+              <div className="live-form">
+                <label htmlFor="pair-server">服务器地址</label>
+                <input
+                  id="pair-server"
+                  readOnly
+                  value={pairing.server}
+                  onFocus={(e) => e.target.select()}
+                />
+                <label htmlFor="pair-token">一次性配对凭证</label>
+                <textarea
+                  id="pair-token"
+                  readOnly
+                  value={pairing.pairingToken}
+                  onFocus={(e) => e.target.select()}
+                />
+              </div>
+            </details>
             <button onClick={() => setPairing(null)}>隐藏凭证</button>
           </div>
         )}
@@ -273,9 +283,7 @@ export function DevicesPage({ api }: { api: ApiClient }) {
       {recoverable.length > 0 && (
         <details className="live-card">
           <summary>恢复已解除配对的设备</summary>
-          <p className="field-help">
-            这些设备当前没有访问权限。仅保留安装身份与历史归属，恢复需要管理员生成专用二维码。
-          </p>
+          <p className="field-help">仅限原网关恢复绑定。解绑期间无访问权限。</p>
           {recoverable.map((device) => (
             <div className="live-device" key={device.id}>
               <span>

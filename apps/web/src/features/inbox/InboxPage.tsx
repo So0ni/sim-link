@@ -2,8 +2,9 @@ import { Submission } from "../send/submission.ts";
 import { CopyButton, EmptyDetail, SearchField, SimFilter } from "../../shared/ui/ListTools.tsx";
 import { localSearch } from "../../shared/ui/search.ts";
 import { ConversationTime } from "../../shared/ui/ConversationTime.tsx";
-import { SmsPageHeader } from "../../shared/ui/SmsPageHeader.tsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { PageHeader } from "../../shared/ui/PageBrand.tsx";
+import { messageDay } from "../../shared/ui/time.ts";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   EnvelopeSimple,
@@ -34,6 +35,12 @@ export function InboxPage({
   selected: string | null;
   go: (path: string) => void;
 }) {
+  const inbox = useInbox(api, visible, outgoing.sims);
+  const allThreads = useMemo(
+    () => threads(inbox.messages, outgoing.commands),
+    [inbox.messages, outgoing.commands],
+  );
+  const latestAt = allThreads[0]?.last.at;
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!visible) return;
@@ -47,18 +54,13 @@ export function InboxPage({
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", update);
     };
-  }, [visible]);
-  const inbox = useInbox(api, visible, outgoing.sims);
+  }, [visible, latestAt]);
   const drafts = useRef(new Map<string, Submission>());
   const [sim, setSim] = useState("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [query, setQuery] = useState("");
   const matches = localSearch(query);
 
-  const allThreads = useMemo(
-    () => threads(inbox.messages, outgoing.commands),
-    [inbox.messages, outgoing.commands],
-  );
   const filters = inboxFilters(
     allThreads.map((thread) => thread.anchor),
     inbox.sims,
@@ -110,7 +112,8 @@ export function InboxPage({
     <main hidden={!visible} className={`main inbox-layout ${selected ? "has-detail" : ""}`}>
       <section ref={list} className="inbox-list" aria-label="短信列表">
         <div className="list-top">
-          <SmsPageHeader
+          <PageHeader
+            title="短信"
             action={
               <a className="compose-button" href="#/send" title="新建短信" aria-label="新建短信">
                 <NotePencil size={24} aria-hidden="true" />
@@ -139,12 +142,13 @@ export function InboxPage({
             <div className="list-context">
               <span>{items.length} 个会话</span>
               {inbox.updatedAt && (
-                <span>
+                <span className="list-refreshed" title="上次刷新">
                   {new Date(inbox.updatedAt).toLocaleTimeString("zh-CN", {
                     hour: "2-digit",
                     minute: "2-digit",
+                    hourCycle: "h23",
                   })}{" "}
-                  刷新
+                  更新
                 </span>
               )}
             </div>
@@ -156,7 +160,7 @@ export function InboxPage({
           )}
           {inbox.error && (
             <p className="live-error" role="alert">
-              {inbox.error} 已加载的短信仍可查看，连接恢复后会自动重试。{" "}
+              {inbox.error} 联网后自动重试。{" "}
               <button
                 onClick={() => {
                   void inbox.refresh();
@@ -184,23 +188,18 @@ export function InboxPage({
                     ? "没有未读短信"
                     : sim !== "all"
                       ? "这张卡还没有短信"
-                      : "还没有同步的短信"}
+                      : "暂无短信"}
               </h2>
-              <p>
-                {filtered
-                  ? "仅筛选已加载的会话。"
-                  : "连接 Android 手机后，新收到的短信会出现在这里。"}
-              </p>
               {filtered ? (
                 <button
                   className="text-button"
                   onClick={() => {
-                    if (query.trim()) setQuery("");
-                    else if (unreadOnly) setUnreadOnly(false);
-                    else setSim("all");
+                    setQuery("");
+                    setUnreadOnly(false);
+                    setSim("all");
                   }}
                 >
-                  {query.trim() ? "清空搜索" : unreadOnly ? "查看全部" : "查看全部 SIM"}
+                  清除筛选
                 </button>
               ) : (
                 <a className="back-link" href="#/devices">
@@ -233,17 +232,17 @@ export function InboxPage({
                   </span>
                   <div className="row-content">
                     <div className="row-heading">
-                      <strong>
-                        {last.sender}
-                        {unread > 0 && <span className="unread-label">未读 {unread}</span>}
-                      </strong>
+                      <strong>{last.sender}</strong>
                       <ConversationTime at={preview.at} now={now} />
                     </div>
                     <p>
                       {preview.command && "我："}
                       {preview.message?.body ?? preview.command!.body}
                     </p>
-                    <span className="sim-tag">{labels.get(simKey(last))}</span>
+                    <div className="thread-meta">
+                      <span className="sim-tag">{labels.get(simKey(last))}</span>
+                      {unread > 0 && <span className="unread-label">未读 {unread}</span>}
+                    </div>
                   </div>
                 </a>
               </article>
@@ -281,36 +280,40 @@ export function InboxPage({
             </header>
             <div className="message-scroll" ref={visibleReading.root}>
               <div className="messages">
-                {active.timeline.map((item) =>
-                  item.command ? (
-                    <CommandCard
-                      key={item.id}
-                      command={item.command}
-                      api={api}
-                      refresh={() => void outgoing.refresh()}
-                      compact
-                      now={now}
-                    />
-                  ) : (
-                    (() => {
-                      const m = item.message!;
-                      return (
-                        <article
-                          className="message"
-                          key={m.sequence}
-                          data-message-id={item.id}
-                          data-sequence={m.sequence}
-                        >
-                          <p className="bubble">{m.body}</p>
-                          <div className="message-meta">
-                            <ConversationTime at={m.receivedAt} now={now} detail />
-                            <CopyButton compact value={m.body} label="复制短信正文" />
-                          </div>
-                        </article>
-                      );
-                    })()
-                  ),
-                )}
+                {active.timeline.map((item, index) => {
+                  const { message, command } = item;
+                  const day = messageDay(item.at, now);
+                  const first =
+                    index === 0 || day !== messageDay(active.timeline[index - 1].at, now);
+                  return (
+                    <Fragment key={item.id}>
+                      {first && <div className="date-divider">{day}</div>}
+                      {command ? (
+                        <CommandCard
+                          command={command}
+                          api={api}
+                          refresh={() => void outgoing.refresh()}
+                          compact
+                          now={now}
+                        />
+                      ) : (
+                        message && (
+                          <article
+                            className="message"
+                            data-message-id={item.id}
+                            data-sequence={message.sequence}
+                          >
+                            <p className="bubble">{message.body}</p>
+                            <div className="message-meta">
+                              <ConversationTime at={message.receivedAt} now={now} clockOnly />
+                              <CopyButton compact value={message.body} label="复制短信正文" />
+                            </div>
+                          </article>
+                        )
+                      )}
+                    </Fragment>
+                  );
+                })}
               </div>
             </div>
             {showLatest && (
@@ -349,9 +352,7 @@ export function InboxPage({
             <EmptyDetail
               icon={<ChatCircleDots size={52} weight="duotone" />}
               title={selected ? (loading ? "正在读取会话…" : "暂未找到这条会话") : "选择一条会话"}
-            >
-              {selected ? "可返回列表查看已加载的短信。" : "从左侧选择会话，查看完整的收发记录。"}
-            </EmptyDetail>
+            />
           </>
         )}
       </section>

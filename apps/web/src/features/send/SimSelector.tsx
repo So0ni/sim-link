@@ -49,7 +49,7 @@ export function SimSelector({
           ) : selected.state !== "active" ? (
             "这张 SIM 当前不可用，请检查设备或换卡。"
           ) : (
-            "发送尚不可用，请在 Android 的「短信与 SIM 权限」中授权并启用远程发送。"
+            "在网关「短信与 SIM 权限」中开启远程发送。"
           )}
         </p>
       )}

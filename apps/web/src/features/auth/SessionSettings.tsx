@@ -82,9 +82,6 @@ export function SessionSettings({ api }: { api: ApiClient }) {
           }}
         />
       </div>
-      <p className="field-help">
-        列出浏览器和原生应用的登录会话。同一设备可能有多个会话。最近访问指打开或返回应用，不包含后台检查。
-      </p>
       {items === null && !error && (
         <div className="session-placeholder" aria-label="正在加载登录设备" role="status" />
       )}
@@ -95,10 +92,11 @@ export function SessionSettings({ api }: { api: ApiClient }) {
               <div className="session-heading">
                 <strong>{item.name}</strong>
                 {item.current ? (
-                  <span className="session-current">当前设备</span>
+                  <span className="session-current">本次登录</span>
                 ) : (
                   <button
-                    className="secondary"
+                    className="revoke-session"
+                    aria-label={`注销 ${item.name} 的登录会话`}
                     disabled={busy}
                     onClick={() => {
                       setTarget(item);
@@ -123,9 +121,6 @@ export function SessionSettings({ api }: { api: ApiClient }) {
           ))}
         </ul>
       )}
-      {items && !items.some((item) => !item.current) && (
-        <p className="field-help">没有其他登录会话</p>
-      )}
       {notice && <p role="status">{notice}</p>}
       {error && (
         <p role="alert" className="live-error">
@@ -144,8 +139,9 @@ export function SessionSettings({ api }: { api: ApiClient }) {
         <h2 id="session-dialog-title">注销此登录设备？</h2>
         <p>
           <strong>{target?.name}</strong>
+          {target && <span className="field-help"> · 初次登录 {date(target.createdAt)}</span>}
         </p>
-        <p>该客户端需要重新登录，关联通知会停止。短信和网关配对不受影响。</p>
+        <p>将停止此会话的通知，重新登录后可继续使用。短信和网关配对保留。</p>
         <div className="session-dialog-actions">
           <button
             className="secondary"

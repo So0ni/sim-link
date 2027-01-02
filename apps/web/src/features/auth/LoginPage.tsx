@@ -54,7 +54,9 @@ export function LoginPage({ auth }: { auth: SessionController }) {
           <Brand />
         </div>
         <h1>欢迎回来</h1>
-        <p className="muted">登录后查看短信、来电和已配对设备。</p>
+        <p className="muted login-host" dir="auto">
+          {location.host}
+        </p>
         <label htmlFor="password">管理员密码</label>
         <div className="password-field">
           <input
@@ -83,9 +85,8 @@ export function LoginPage({ auth }: { auth: SessionController }) {
           {busy ? "正在登录…" : remaining > 0 ? `${remaining} 秒后重试` : "登录"}
         </button>
         <p className="auth-hint">
-          <LockSimple size={16} aria-hidden /> 此设备将保持登录，请使用受信任的设备。
+          <LockSimple size={16} aria-hidden /> 仅在受信任的设备登录，登录状态会保留。
         </p>
-        <p className="field-help">首次使用需由部署者初始化管理员密码。</p>
       </form>
     </main>
   );

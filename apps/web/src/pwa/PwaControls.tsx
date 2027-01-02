@@ -30,9 +30,12 @@ export function PwaSettings() {
         </h2>
         <RefreshButton label="检查更新" onRefresh={() => pwa.check()} />
       </div>
-      <p>
-        {state.installed ? "正在独立应用窗口中使用。" : "将 SIMLink 添加到主屏幕，便于日常打开。"}
-      </p>
+      <div className="setting-state">
+        <span>{state.installed ? "独立窗口" : "浏览器"}</span>
+        <span className="muted">
+          {state.update ? "有可用更新" : state.ready ? "离线界面就绪" : "离线界面未就绪"}
+        </span>
+      </div>
       {!state.installed && (
         <>
           {state.installable && (
@@ -42,24 +45,18 @@ export function PwaSettings() {
           )}
           <details>
             <summary>如何添加到主屏幕</summary>
-            <p>
-              iPhone：在 Safari 打开本站，点“分享”→“添加到主屏幕”，若有“作为网页 App
-              打开”选项请启用。
-            </p>
-            <p className="field-help">
-              其他浏览器可使用菜单中的“安装应用”或“添加到主屏幕”。安装入口由浏览器提供；主屏幕应用首次打开时可能需要重新登录。
-            </p>
+            <p>iPhone 在 Safari 选择「分享 → 添加到主屏幕」，如有「作为网页 App 打开」请启用。</p>
+            <p className="field-help">其他浏览器可在菜单中安装。首次打开可能需要重新登录。</p>
           </details>
         </>
       )}
-      <p className="field-help">
-        {state.ready ? "离线界面已准备好。" : "离线界面尚未准备好。"}{" "}
-        已登录页面优先展示近期缓存，再同步最新内容。重新打开需联网确认登录；退出登录会清除数据缓存。
-      </p>
       {state.update && (
-        <button className="primary" onClick={() => pwa.activate()}>
-          更新并刷新
-        </button>
+        <>
+          <p className="field-help">更新会清除未提交草稿，请先核对待确认的发件。</p>
+          <button className="primary" onClick={() => pwa.activate()}>
+            更新并刷新
+          </button>
+        </>
       )}
       {state.error && (
         <p role="alert" className="live-error">

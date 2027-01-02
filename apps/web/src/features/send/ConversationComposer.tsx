@@ -1,5 +1,5 @@
 import { useLayoutEffect, useSyncExternalStore, useRef } from "react";
-import { ArrowUp } from "@phosphor-icons/react";
+import { ArrowUp, ArrowsClockwise } from "@phosphor-icons/react";
 import type { ApiClient } from "../../shared/api/client.ts";
 import type { Sim } from "../sims/api.ts";
 import type { Device } from "../devices/api.ts";
@@ -76,7 +76,7 @@ export function ConversationComposer({
           aria-describedby="reply-help"
           rows={1}
           maxLength={1600}
-          placeholder={reason || "输入回复内容"}
+          placeholder={reason || "用原卡回复"}
           value={draft.body}
           disabled={!!reason || draft.busy || !!draft.attempt}
           onChange={(e) => submission.edit(e.target.value)}
@@ -87,15 +87,19 @@ export function ConversationComposer({
           aria-label={draft.attempt ? "核对原发送请求" : "发送短信"}
           disabled={draft.busy || (!draft.attempt && (!!reason || !draft.body.trim()))}
         >
-          <ArrowUp size={24} weight="bold" />
+          {draft.attempt ? (
+            <ArrowsClockwise size={24} weight="bold" />
+          ) : (
+            <ArrowUp size={24} weight="bold" />
+          )}
         </button>
       </div>
       <p id="reply-help" className="composer-help" role="status">
         {draft.busy
           ? "正在提交…"
           : draft.attempt
-            ? "发送结果待确认，点击箭头核对原请求"
-            : reason || `使用原 SIM 回复${draft.body ? ` · ${draft.body.length}/1600` : ""}`}
+            ? "发送结果待确认，点右侧按钮核对原请求"
+            : reason || (draft.body ? `原卡回复 · 可能收费 · ${draft.body.length}/1600` : "")}
       </p>
     </form>
   );

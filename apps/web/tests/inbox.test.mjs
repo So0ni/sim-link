@@ -37,3 +37,14 @@ test('local search matches formatted numbers and literal text without combining 
   assert.equal(localSearch('1234')('Example', '12 items, 34 boxes'), false);
   assert.equal(localSearch('202')('号码未提供'), false);
 });
+
+import {messageDay} from '../src/shared/ui/time.ts';
+
+test('conversation dates follow the local calendar including year boundaries', () => {
+ const now = new Date(2027,0,1,0,10).getTime();
+ assert.equal(messageDay(now,now),'今天');
+ assert.equal(messageDay(new Date(2026,11,31,23,55).getTime(),now),'昨天');
+ assert.equal(messageDay(new Date(2026,11,30,12).getTime(),now),'2026年12月30日');
+ assert.equal(messageDay(new Date(2027,0,2).getTime(),now),'1月2日');
+ assert.equal(messageDay(NaN,now),'日期未知');
+});

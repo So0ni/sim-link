@@ -29,7 +29,7 @@ export function CommandCard({
       {!compact && <strong>{c.recipient}</strong>}
       <p className={compact ? "bubble" : "command-body"}>{c.body}</p>
       <div className="message-meta">
-        <ConversationTime at={c.createdAt} now={now} detail />
+        <ConversationTime at={c.createdAt} now={now} detail clockOnly={compact} />
         <CopyButton compact value={c.body} label="复制发件正文" />
       </div>
       <details className="command-details">
@@ -129,7 +129,7 @@ export function CommandHistory({
           <CommandCard command={c} api={api} refresh={refresh} />
         </div>
       ))}
-      <p className="field-help">展示最近 200 条发件。刷新只查询状态，不会重新发送。</p>
+      {commands.length >= 200 && <p className="field-help">最近 200 条发件</p>}
     </section>
   );
 }

@@ -77,7 +77,7 @@ export function SimEditor({ sim, api, saved, targets }: EditorProps) {
             disabled={busy}
             onChange={(e) => setName(e.target.value)}
           />
-          <label htmlFor={`sim-phone-${sim.id}`}>这张卡的电话号码（可选）</label>
+          <label htmlFor={`sim-phone-${sim.id}`}>本机号码（可选）</label>
           <input
             id={`sim-phone-${sim.id}`}
             type="tel"
@@ -88,9 +88,7 @@ export function SimEditor({ sim, api, saved, targets }: EditorProps) {
             disabled={busy}
             onChange={(e) => setPhone(e.target.value)}
           />
-          <p className="field-help">
-            号码用于区分卡片，未经运营商验证。也可在 Android 的「设置 → SIM 卡」中读取并确认。
-          </p>
+          <p className="field-help">号码仅作标识，未经运营商验证。</p>
           <div className="sim-actions">
             <button type="submit" className="primary" disabled={busy}>
               {busy ? "保存中…" : "保存"}

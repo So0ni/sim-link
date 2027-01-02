@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 export function Brand() {
   return (
     <span className="brand">
@@ -7,10 +9,14 @@ export function Brand() {
   );
 }
 
-export function PageBrand() {
+export function PageHeader({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <div className="mobile-brand">
-      <Brand />
-    </div>
+    <header className="title-row">
+      <h1>
+        <img className="page-icon" src="/icons/icon.svg" alt="" />
+        <span>{title}</span>
+      </h1>
+      {action}
+    </header>
   );
 }

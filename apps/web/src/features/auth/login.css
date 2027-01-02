@@ -12,13 +12,26 @@
   height: 34px;
   border-radius: 10px;
 }
-.mobile-brand .brand {
-  gap: 6px;
+.page-icon {
+  display: none;
 }
-.mobile-brand img {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
+.live-shell .title-row h1 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+@media (max-width: 799px) {
+  .page-icon {
+    display: block;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+  .live-shell .title-row h1 {
+    font-size: 26px;
+    line-height: 34px;
+  }
 }
 .live-shell {
   min-height: 0;
@@ -79,10 +92,13 @@
   border-radius: 12px;
 }
 .login-screen h1 {
-  margin: 20px 0 0;
+  margin: 16px 0 0;
 }
-.login-screen .muted {
-  margin-bottom: 16px;
+.login-screen .login-host {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: var(--textSecondary);
 }
 .login-screen label {
   font-weight: 600;

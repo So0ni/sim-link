@@ -7,7 +7,7 @@
   overscroll-behavior: contain;
 }
 .detail-pane .messages {
-  gap: 12px;
+  gap: 6px;
 }
 .detail-pane .bubble {
   border-radius: 20px 20px 20px 5px;
@@ -163,4 +163,26 @@
 .device-sync-status dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+.messages .date-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 10px;
+}
+.messages .date-divider:first-child {
+  margin-top: 0;
+}
+.messages .date-divider::before,
+.messages .date-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--borderSubtle);
+}
+.composer-help:empty {
+  margin: 0;
+}
+.conversation-composer .composer-row textarea::placeholder {
+  color: var(--textSecondary);
 }

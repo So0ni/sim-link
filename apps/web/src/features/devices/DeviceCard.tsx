@@ -1,3 +1,4 @@
+import { ConversationTime } from "../../shared/ui/ConversationTime.tsx";
 import { DeviceSyncStatus } from "./DeviceSyncStatus.tsx";
 import type { CallStatus } from "../calls/api.ts";
 import { DeviceMobile } from "@phosphor-icons/react";
@@ -48,7 +49,12 @@ export function DeviceCard({
         <div className="device-identity">
           <h3>{d.name}</h3>
           <p>
-            最近联系：{d.lastSeenAt == null ? "暂无记录" : new Date(d.lastSeenAt).toLocaleString()}
+            最近联系{" "}
+            {d.lastSeenAt == null ? (
+              "暂无记录"
+            ) : (
+              <ConversationTime at={d.lastSeenAt} now={Date.now()} />
+            )}
           </p>
         </div>
         <span className={`device-presence ${online ? "is-online" : ""}`}>
@@ -56,9 +62,7 @@ export function DeviceCard({
         </span>
       </header>
       <div className="device-sims">
-        <p className="device-sims-label">
-          SIM 卡 <span>· 上次上报状态</span>
-        </p>
+        <p className="device-sims-label">SIM 卡</p>
         {warning && <p className="device-notice">{warning}</p>}
         {current.length === 0 && !warning && <p className="device-notice">未检测到在用 SIM</p>}
         {current
@@ -68,10 +72,8 @@ export function DeviceCard({
           ))}
         {historical.length > 0 && (
           <details className="historical-sims">
-            <summary>历史 SIM · {historical.length} 条记录</summary>
-            <p className="field-help">
-              确认是同一张卡后，可将旧短信和来电加入当前卡的筛选结果。原记录和发件卡保持不变，随时可以取消关联。
-            </p>
+            <summary>历史 SIM · {historical.length}</summary>
+            <p className="field-help">仅关联同一张卡。旧短信和来电会一起显示，发件仍用原卡。</p>
             {historical
               .sort((a, b) => b.reportedAt - a.reportedAt)
               .map((sim) => (
@@ -101,6 +103,10 @@ export function DeviceCard({
             </dd>
           </div>
           <div>
+            <dt>最近联系</dt>
+            <dd>{d.lastSeenAt == null ? "暂无记录" : new Date(d.lastSeenAt).toLocaleString()}</dd>
+          </div>
+          <div>
             <dt>设备编号</dt>
             <dd>{d.id}</dd>
           </div>
@@ -109,10 +115,7 @@ export function DeviceCard({
             <dd>{d.inventoryAt == null ? "暂无记录" : new Date(d.inventoryAt).toLocaleString()}</dd>
           </div>
         </dl>
-        <p className="field-help">
-          近期在线表示 35
-          分钟内有通信；长时间未通信可能是省电休眠，不代表短信接收失效，也不保证此刻可达。
-        </p>
+        <p className="field-help">近期在线指 35 分钟内有联系，当前状态可能有延迟。</p>
         <div className="device-management-actions">
           <button disabled={busy} onClick={recover}>
             恢复绑定

@@ -19,14 +19,14 @@
 .settings-grid {
   display: grid;
   max-width: 1000px;
-  gap: 20px;
-  margin-top: 24px;
+  gap: 16px;
+  margin-top: 16px;
   align-items: start;
 }
 .settings-grid .live-card {
   margin: 0;
   max-width: none;
-  gap: 12px;
+  gap: 10px;
 }
 .settings-grid h2 {
   display: flex;
@@ -44,7 +44,7 @@
   color: var(--dangerText);
 }
 .settings-grid .live-section-heading {
-  padding-bottom: 8px;
+  padding-bottom: 4px;
   border-bottom: 1px solid var(--borderSubtle);
 }
 .settings-grid .session-current,
@@ -180,7 +180,7 @@
     margin-top: 0;
   }
   .live-shell .list-search {
-    margin-top: 12px;
+    margin-top: 8px;
   }
   .live-shell .detail-header > div {
     overflow-wrap: anywhere;
@@ -192,11 +192,11 @@
     gap: 12px;
   }
   .live-shell .send-page textarea {
-    min-height: 128px;
+    min-height: 106px;
   }
   .live-shell .send-page .send-actions {
-    gap: 10px;
-    padding-top: 12px;
+    gap: 8px;
+    padding-top: 10px;
   }
 }
 @media (max-height: 500px) {
@@ -211,5 +211,104 @@
     max-height: 45%;
     overflow-y: auto;
     padding-block: 6px;
+  }
+}
+.settings-column {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.setting-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.setting-state .muted,
+.state-on {
+  font-size: 14px;
+}
+.state-on {
+  color: var(--successText);
+  font-weight: 600;
+}
+.settings-grid summary,
+.devices-page summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+}
+.settings-grid summary::-webkit-details-marker,
+.devices-page summary::-webkit-details-marker {
+  display: none;
+}
+.settings-grid summary::after,
+.devices-page summary::after {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  margin-inline: auto 6px;
+  flex: none;
+}
+:is(.settings-grid, .devices-page) details[open] > summary::after {
+  transform: rotate(45deg);
+}
+.settings-grid .live-card > details + details {
+  border-top: 1px solid var(--borderSubtle);
+}
+@media (max-width: 799px) {
+  .live-shell :is(.list-top, .live-page) {
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+  .live-shell :is(.live-page, .list-top, .row-open, .call-row) {
+    padding-inline: 16px;
+  }
+  .live-shell .settings-grid {
+    margin-top: 10px;
+  }
+  .live-shell .settings-grid h2 {
+    font-size: 18px;
+  }
+  .settings-grid .live-card {
+    padding-block: 10px 14px;
+  }
+  .live-shell .settings-grid .live-section-heading {
+    margin-right: -6px;
+  }
+  .live-shell .settings-grid .account-controls {
+    padding-block: 16px;
+  }
+  .live-shell .bottom-nav a.active {
+    border-radius: 12px;
+  }
+  .live-shell .send-page .compose-fields {
+    border: 0;
+    padding: 0;
+    gap: 12px;
+  }
+}
+@media (max-width: 359px) {
+  .live-shell .title-row h1 {
+    font-size: 23px;
+    gap: 7px;
+  }
+  .live-shell :is(.live-page, .list-top, .row-open, .call-row) {
+    padding-inline: 14px;
+  }
+  .live-shell .row-open,
+  .live-shell .call-row {
+    gap: 10px;
+  }
+  .live-shell .send-page .back-link {
+    padding-inline: 0;
+    font-size: 14px;
+    gap: 4px;
   }
 }
