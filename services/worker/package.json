@@ -25,7 +25,7 @@
     "wrangler": "4.177.0"
   },
   "dependencies": {
-    "http_ece": "1.2.0"
+    "http_ece": "1.2.3"
   },
   "overrides": {
     "miniflare": {
