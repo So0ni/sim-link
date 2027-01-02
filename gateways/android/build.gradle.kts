@@ -13,7 +13,7 @@ buildscript {
         }
     }
 }
-plugins { id("com.android.application") version "9.2.1" apply false }
+plugins { id("com.android.application") version "9.5.3" apply false }
 
 // Keep formatting tools isolated from both the Android plugin and the shipped APK.
 val ktlint by configurations.creating
